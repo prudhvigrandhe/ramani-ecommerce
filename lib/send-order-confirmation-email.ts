@@ -123,6 +123,7 @@ export async function sendOrderConfirmationEmail(orderId: number) {
     const { data, error } = await resend.emails.send({
       from: "Ramani Orders <orders@ramaniethnics.in>",
       to: [order.email],
+      replyTo: "ramaniclothing04@gmail.com",
       subject: `Your Ramani order #${order.order_number} is confirmed!`,
       html: `
         <div style="font-family:Arial,sans-serif;max-width:600px;margin:auto;color:#333;line-height:1.6;">
