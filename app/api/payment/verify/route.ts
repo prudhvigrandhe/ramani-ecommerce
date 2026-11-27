@@ -4,6 +4,7 @@ import crypto from "crypto";
 import { razorpay } from "@/lib/razorpay";
 import { supabaseAdmin } from "@/lib/supabase-admin";
 import { refundPayment } from "@/lib/razorpay-refund";
+import { sendOrderConfirmationEmail } from "@/lib/send-order-confirmation-email";
 
 export async function POST(req: NextRequest) {
   try {
@@ -343,7 +344,9 @@ export async function POST(req: NextRequest) {
           { status: 500 }
         );
       }
-
+      if (existingOrder?.id) {
+        await sendOrderConfirmationEmail(existingOrder.id);
+      }
       return NextResponse.json({
         success: true,
         verified: true,
@@ -919,7 +922,7 @@ export async function POST(req: NextRequest) {
         { status: 500 }
       );
     }
-
+    await sendOrderConfirmationEmail(completedOrder.id);
     /*
      * 16. Everything completed successfully.
      */
