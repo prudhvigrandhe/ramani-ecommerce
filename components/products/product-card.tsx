@@ -70,30 +70,15 @@ export default function ProductCard({ product }: Props) {
     e.stopPropagation();
 
     if (!hasStock) {
-      toast.error("This product is currently out of stock.");
       return;
     }
 
-    /*
-     * If there is only one possible size,
-     * add it directly to the cart.
-     */
     if (inStockSizes.length === 1) {
       const size = inStockSizes[0];
-
       addToCart(product, 1, size);
-
-      toast.success(
-        `${product.name} added to cart`
-      );
-
       return;
     }
 
-    /*
-     * Multiple sizes available:
-     * customer needs to choose a size first.
-     */
     router.push(`/products/${product.id}`);
   };
 
@@ -107,10 +92,12 @@ export default function ProductCard({ product }: Props) {
         {/* Product Image */}
         <div className="relative aspect-[3/4] overflow-hidden bg-gray-100 sm:aspect-[4/5]">
 
-  {product.image ? (
-    <img
-    src={product.image}
+        {product.image ? (
+  <img
+    src={product.imageThumbnail || product.image}
     alt={product.name}
+    loading="lazy"
+    decoding="async"
     className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
   />
   ) : (

@@ -286,9 +286,11 @@ export default function ProductForm({
       </div>
 
       <ProductImagesUpload
-        mainImage={product?.image}
-        galleryImages={product?.images}
-      />
+  mainImage={product?.image}
+  galleryImages={product?.images}
+  mainImageThumbnail={product?.imageThumbnail}
+  galleryImageThumbnails={product?.imagesThumbnail}
+/>
 
       {/* Homepage Sections */}
       <div className="rounded-xl border p-5">

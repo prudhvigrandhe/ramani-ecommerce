@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useState } from "react";
@@ -10,30 +11,27 @@ import { X } from "lucide-react";
 type Props = {
   mainImage?: string;
   galleryImages?: string[];
+  mainImageThumbnail?: string;
+  galleryImageThumbnails?: string[];
+};
+
+type ImageVariants = {
+  main: File;
+  thumbnail: File;
 };
 
 function verifyImageLoads(url: string): Promise<boolean> {
   return new Promise((resolve) => {
     const image = new Image();
 
-    image.onload = () => {
-      resolve(true);
-    };
-
-    image.onerror = () => {
-      resolve(false);
-    };
-
+    image.onload = () => resolve(true);
+    image.onerror = () => resolve(false);
     image.src = url;
   });
 }
 
-async function convertHeicToJpeg(
-  file: File
-): Promise<File> {
-  const { default: heic2any } = await import(
-    "heic2any"
-  );
+async function convertHeicToJpeg(file: File): Promise<File> {
+  const { default: heic2any } = await import("heic2any");
 
   const converted = await heic2any({
     blob: file,
@@ -41,29 +39,20 @@ async function convertHeicToJpeg(
     quality: 0.9,
   });
 
-  const convertedBlob = Array.isArray(converted)
+  const blob = Array.isArray(converted)
     ? converted[0]
     : converted;
 
-  const newFileName =
-    file.name.replace(/\.(heic|heif)$/i, "") +
-    ".jpg";
+  const name = file.name.replace(/\.(heic|heif)$/i, "") + ".jpg";
 
-  return new File(
-    [convertedBlob],
-    newFileName,
-    {
-      type: "image/jpeg",
-    }
-  );
+  return new File([blob], name, {
+    type: "image/jpeg",
+  });
 }
 
-function loadImage(
-  file: File
-): Promise<HTMLImageElement> {
+function loadImage(file: File): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const image = new Image();
-
     const objectUrl = URL.createObjectURL(file);
 
     image.onload = () => {
@@ -73,70 +62,29 @@ function loadImage(
 
     image.onerror = () => {
       URL.revokeObjectURL(objectUrl);
-      reject(
-        new Error(
-          "The selected image could not be read."
-        )
-      );
+      reject(new Error("The selected image could not be read."));
     };
 
     image.src = objectUrl;
   });
 }
 
-async function optimizeImage(
-  file: File
+async function canvasToWebP(
+  image: HTMLImageElement,
+  maxDimension: number,
+  quality: number,
+  fileName: string
 ): Promise<File> {
-  const extension = file.name
-    .split(".")
-    .pop()
-    ?.toLowerCase();
+  const scale = Math.min(
+    1,
+    maxDimension / Math.max(
+      image.naturalWidth,
+      image.naturalHeight
+    )
+  );
 
-  const isHeic =
-    extension === "heic" ||
-    extension === "heif" ||
-    file.type === "image/heic" ||
-    file.type === "image/heif";
-
-  let preparedFile = file;
-
-  // Convert HEIC/HEIF to JPEG first.
-  if (isHeic) {
-    preparedFile = await convertHeicToJpeg(file);
-  }
-
-  const preparedExtension = preparedFile.name
-    .split(".")
-    .pop()
-    ?.toLowerCase();
-
-  // Keep GIF files unchanged so animated GIFs are preserved.
-  if (
-    preparedExtension === "gif" ||
-    preparedFile.type === "image/gif"
-  ) {
-    return preparedFile;
-  }
-
-  const image = await loadImage(preparedFile);
-
-  const maxDimension = 1600;
-
-  let width = image.naturalWidth;
-  let height = image.naturalHeight;
-
-  if (
-    width > maxDimension ||
-    height > maxDimension
-  ) {
-    const scale = Math.min(
-      maxDimension / width,
-      maxDimension / height
-    );
-
-    width = Math.round(width * scale);
-    height = Math.round(height * scale);
-  }
+  const width = Math.round(image.naturalWidth * scale);
+  const height = Math.round(image.naturalHeight * scale);
 
   const canvas = document.createElement("canvas");
 
@@ -146,68 +94,135 @@ async function optimizeImage(
   const context = canvas.getContext("2d");
 
   if (!context) {
-    throw new Error(
-      "Could not prepare the image for upload."
-    );
+    throw new Error("Could not prepare the image.");
   }
 
-  context.drawImage(
-    image,
-    0,
-    0,
-    width,
-    height
-  );
+  context.drawImage(image, 0, 0, width, height);
 
-  const blob = await new Promise<Blob | null>(
-    (resolve) => {
-      canvas.toBlob(
-        resolve,
-        "image/webp",
-        0.82
-      );
-    }
-  );
+  const blob = await new Promise<Blob | null>((resolve) => {
+    canvas.toBlob(resolve, "image/webp", quality);
+  });
 
   if (!blob) {
-    throw new Error(
-      "Could not compress the image."
-    );
+    throw new Error("Could not compress the image.");
   }
-
-  const baseName = preparedFile.name.replace(
-    /\.[^/.]+$/,
-    ""
-  );
 
   return new File(
     [blob],
-    `${baseName}.webp`,
-    {
-      type: "image/webp",
-    }
+    `${fileName}.webp`,
+    { type: "image/webp" }
   );
 }
 
-async function prepareImageFile(
+async function prepareImageVariants(
   file: File
-): Promise<File> {
-  return optimizeImage(file);
+): Promise<ImageVariants> {
+  const extension = file.name.split(".").pop()?.toLowerCase();
+
+  const isHeic =
+    extension === "heic" ||
+    extension === "heif" ||
+    file.type === "image/heic" ||
+    file.type === "image/heif";
+
+  let preparedFile = file;
+
+  if (isHeic) {
+    preparedFile = await convertHeicToJpeg(file);
+  }
+
+  // Preserve animated GIFs.
+  if (
+    preparedFile.type === "image/gif" ||
+    preparedFile.name.toLowerCase().endsWith(".gif")
+  ) {
+    return {
+      main: preparedFile,
+      thumbnail: preparedFile,
+    };
+  }
+
+  const image = await loadImage(preparedFile);
+
+  const baseName = preparedFile.name.replace(/\.[^/.]+$/, "");
+
+  const [main, thumbnail] = await Promise.all([
+    canvasToWebP(image, 1400, 0.82, baseName),
+    canvasToWebP(image, 400, 0.75, `${baseName}-thumb`),
+  ]);
+
+  return { main, thumbnail };
+}
+
+async function removeUploadedImages(urls: string[]) {
+  await Promise.allSettled(
+    [...new Set(urls)].map((url) => deleteProductImage(url))
+  );
+}
+
+async function uploadImageVariants(file: File) {
+  const variants = await prepareImageVariants(file);
+
+  const uploadedUrls: string[] = [];
+
+  try {
+    const mainResult = await uploadProductImage(variants.main);
+    uploadedUrls.push(mainResult.publicUrl);
+
+    let thumbnailUrl = mainResult.publicUrl;
+
+    // GIF uses the same original file for both versions.
+    if (variants.thumbnail !== variants.main) {
+      const thumbnailResult = await uploadProductImage(
+        variants.thumbnail
+      );
+
+      thumbnailUrl = thumbnailResult.publicUrl;
+      uploadedUrls.push(thumbnailUrl);
+    }
+
+    const [mainValid, thumbnailValid] = await Promise.all([
+      verifyImageLoads(mainResult.publicUrl),
+      verifyImageLoads(thumbnailUrl),
+    ]);
+
+    if (!mainValid || !thumbnailValid) {
+      throw new Error("An uploaded image could not be displayed.");
+    }
+
+    return {
+      mainUrl: mainResult.publicUrl,
+      thumbnailUrl,
+    };
+  } catch (error) {
+    await removeUploadedImages(uploadedUrls);
+    throw error;
+  }
 }
 
 export default function ProductImagesUpload({
   mainImage = "",
   galleryImages = [],
+  mainImageThumbnail = "",
+  galleryImageThumbnails = [],
 }: Props) {
   const [uploading, setUploading] = useState(false);
 
   const [image, setImage] = useState(mainImage);
 
-  const [images, setImages] =
-    useState<string[]>(galleryImages);
+  const [imageThumbnail, setImageThumbnail] = useState(
+    mainImageThumbnail || mainImage
+  );
 
-  const [mainImageValid, setMainImageValid] =
-    useState(Boolean(mainImage));
+  const [images, setImages] = useState<string[]>(galleryImages);
+
+  const [imagesThumbnails, setImagesThumbnails] = useState<string[]>(
+    galleryImageThumbnails.length === galleryImages.length
+      ? galleryImageThumbnails
+      : galleryImages
+  );
+
+  const [mainImageValid, setMainImageValid] = useState(Boolean(mainImage));
 
   async function uploadMainImage(
     e: React.ChangeEvent<HTMLInputElement>
@@ -220,38 +235,10 @@ export default function ProductImagesUpload({
     setMainImageValid(false);
 
     try {
-      const preparedFile =
-        await prepareImageFile(file);
+      const result = await uploadImageVariants(file);
 
-      const result =
-        await uploadProductImage(
-          preparedFile
-        );
-
-      const isValid = await verifyImageLoads(
-        result.publicUrl
-      );
-
-      if (!isValid) {
-        try {
-          await deleteProductImage(
-            result.publicUrl
-          );
-        } catch (cleanupError) {
-          console.error(
-            "Failed to clean up invalid image:",
-            cleanupError
-          );
-        }
-
-        alert(
-          "The image was uploaded but could not be displayed. The product was not updated."
-        );
-
-        return;
-      }
-
-      setImage(result.publicUrl);
+      setImage(result.mainUrl);
+      setImageThumbnail(result.thumbnailUrl);
       setMainImageValid(true);
     } catch (error) {
       console.error(error);
@@ -270,9 +257,7 @@ export default function ProductImagesUpload({
   async function uploadGalleryImages(
     e: React.ChangeEvent<HTMLInputElement>
   ) {
-    const files = Array.from(
-      e.target.files ?? []
-    );
+    const files = Array.from(e.target.files ?? []);
 
     if (!files.length) return;
 
@@ -284,53 +269,20 @@ export default function ProductImagesUpload({
       return;
     }
 
-    const filesToUpload = files.slice(
-      0,
-      remaining
-    );
+    const filesToUpload = files.slice(0, remaining);
 
     setUploading(true);
 
-    const uploadedImages: string[] = [];
+    const uploadedMain: string[] = [];
+    const uploadedThumbnails: string[] = [];
 
     try {
       for (const file of filesToUpload) {
         try {
-          const preparedFile =
-            await prepareImageFile(file);
+          const result = await uploadImageVariants(file);
 
-          const result =
-            await uploadProductImage(
-              preparedFile
-            );
-
-          const isValid =
-            await verifyImageLoads(
-              result.publicUrl
-            );
-
-          if (!isValid) {
-            try {
-              await deleteProductImage(
-                result.publicUrl
-              );
-            } catch (cleanupError) {
-              console.error(
-                "Failed to clean up invalid gallery image:",
-                cleanupError
-              );
-            }
-
-            alert(
-              "One gallery image could not be displayed and was not added."
-            );
-
-            continue;
-          }
-
-          uploadedImages.push(
-            result.publicUrl
-          );
+          uploadedMain.push(result.mainUrl);
+          uploadedThumbnails.push(result.thumbnailUrl);
         } catch (error) {
           console.error(error);
 
@@ -342,31 +294,36 @@ export default function ProductImagesUpload({
         }
       }
 
-      if (uploadedImages.length > 0) {
+      if (uploadedMain.length > 0) {
         setImages((previous) => [
           ...previous,
-          ...uploadedImages,
+          ...uploadedMain,
+        ]);
+
+        setImagesThumbnails((previous) => [
+          ...previous,
+          ...uploadedThumbnails,
         ]);
       }
     } finally {
       setUploading(false);
-
       e.target.value = "";
     }
   }
 
   function removeGalleryImage(index: number) {
     setImages((previous) =>
-      previous.filter(
-        (_, i) => i !== index
-      )
+      previous.filter((_, i) => i !== index)
+    );
+
+    setImagesThumbnails((previous) =>
+      previous.filter((_, i) => i !== index)
     );
   }
 
   return (
     <div className="space-y-8">
       {/* Main Image */}
-
       <div className="rounded-xl border p-6">
         <h2 className="mb-4 text-lg font-semibold">
           Main Image
@@ -385,12 +342,8 @@ export default function ProductImagesUpload({
               src={image}
               alt="Main"
               className="h-60 rounded-xl border object-cover"
-              onError={() => {
-                setMainImageValid(false);
-              }}
-              onLoad={() => {
-                setMainImageValid(true);
-              }}
+              onError={() => setMainImageValid(false)}
+              onLoad={() => setMainImageValid(true)}
             />
 
             {!mainImageValid && (
@@ -409,7 +362,6 @@ export default function ProductImagesUpload({
       </div>
 
       {/* Gallery */}
-
       <div className="rounded-xl border p-6">
         <div className="mb-4 flex items-center justify-between">
           <h2 className="text-lg font-semibold">
@@ -433,21 +385,16 @@ export default function ProductImagesUpload({
 
         <div className="mt-6 grid grid-cols-3 gap-4">
           {images.map((img, index) => (
-            <div
-              key={img}
-              className="relative"
-            >
+            <div key={`${img}-${index}`} className="relative">
               <img
-                src={img}
+                src={imagesThumbnails[index] || img}
                 alt=""
                 className="h-36 w-full rounded-xl border object-cover"
               />
 
               <button
                 type="button"
-                onClick={() =>
-                  removeGalleryImage(index)
-                }
+                onClick={() => removeGalleryImage(index)}
                 className="absolute right-2 top-2 rounded-full bg-white p-1 shadow"
               >
                 <X className="h-4 w-4 text-red-500" />
@@ -459,20 +406,28 @@ export default function ProductImagesUpload({
 
       {uploading && (
         <p className="text-sm text-gray-500">
-          Preparing and uploading image...
+          Preparing and uploading images...
         </p>
       )}
 
-      <input
-        type="hidden"
-        name="image"
-        value={image}
-      />
+      <input type="hidden" name="image" value={image} />
 
       <input
         type="hidden"
         name="images"
         value={JSON.stringify(images)}
+      />
+
+      <input
+        type="hidden"
+        name="image_thumbnail"
+        value={imageThumbnail}
+      />
+
+      <input
+        type="hidden"
+        name="images_thumbnail"
+        value={JSON.stringify(imagesThumbnails)}
       />
     </div>
   );

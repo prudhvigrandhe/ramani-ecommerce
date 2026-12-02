@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useMemo, useState } from "react";
@@ -24,6 +25,23 @@ export default function ProductGallery({
     allImages[0]
   );
 
+  // Find the matching thumbnail for each original image.
+  const getThumbnail = (image: string) => {
+    if (image === product.image) {
+      return product.imageThumbnail || image;
+    }
+
+    const imageIndex = (product.images ?? []).indexOf(image);
+
+    if (imageIndex >= 0) {
+      return (
+        product.imagesThumbnail?.[imageIndex] || image
+      );
+    }
+
+    return image;
+  };
+
   return (
     <div className="space-y-6">
       {/* Main Image */}
@@ -32,6 +50,7 @@ export default function ProductGallery({
           key={selectedImage}
           src={selectedImage}
           alt={product.name}
+          unoptimized
           fill
           priority
           sizes="(max-width:1024px)100vw,50vw"
@@ -44,7 +63,7 @@ export default function ProductGallery({
         <div className="grid grid-cols-4 gap-4">
           {allImages.map((image, index) => (
             <button
-              key={index}
+              key={image}
               type="button"
               onClick={() => setSelectedImage(image)}
               className={`relative aspect-square overflow-hidden rounded-xl border-2 transition-all duration-200 ${
@@ -54,8 +73,9 @@ export default function ProductGallery({
               }`}
             >
               <Image
-                src={image}
+                src={getThumbnail(image)}
                 alt={`${product.name} ${index + 1}`}
+                unoptimized
                 fill
                 sizes="150px"
                 className="object-cover"

@@ -72,7 +72,7 @@ export default async function ProductTable({ page }: Props) {
               <div className="relative h-24 w-20 shrink-0 overflow-hidden rounded-xl bg-gray-100">
                 {product.image ? (
                   <Image
-                    src={product.image}
+                  src={product.imageThumbnail || product.image}
                     alt={product.name}
                     fill
                     sizes="80px"

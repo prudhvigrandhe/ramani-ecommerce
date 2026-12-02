@@ -80,24 +80,14 @@ const [size, setSize] = useState(firstAvailableSize);
   );
 
   function handleAddToCart() {
-    if (!selectedSizeAvailable) {
-      toast.error(
-        "Selected size is currently unavailable."
-      );
-      return;
-    }
-
     addToCart(product, 1, size);
-
-    toast.success(
-      "🛍️ Added to your shopping bag."
-    );
   }
 
   function handleBuyNow() {
     if (!selectedSizeAvailable) {
       toast.error(
-        "Please select an available size."
+        "Please select an available size.",
+        { id: "cart-notification" }
       );
       return;
     }

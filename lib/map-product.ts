@@ -13,6 +13,9 @@ type SupabaseProduct = {
   image: string;
   images: string[] | null;
 
+  image_thumbnail: string | null;
+  images_thumbnail: string[] | null;
+
   stock: boolean | null;
   available_sizes: string[] | null;
   size_stock: Record<string, number> | null;
@@ -57,6 +60,12 @@ export function mapProduct(product: SupabaseProduct): Product {
 
     image: product.image,
     images: product.images ?? [],
+
+    imageThumbnail:
+      product.image_thumbnail ?? product.image,
+
+    imagesThumbnail:
+      product.images_thumbnail ?? [],
 
     stock: product.stock ?? true,
     availableSizes: product.available_sizes ?? [],

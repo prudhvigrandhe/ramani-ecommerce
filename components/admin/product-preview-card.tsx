@@ -71,7 +71,7 @@ export default function ProductPreviewCard({
         <div className="relative aspect-[3/4] overflow-hidden bg-gray-100">
           {product.image ? (
             <img
-              src={product.image}
+            src={product.imageThumbnail || product.image}
               alt={product.name}
               className="h-full w-full object-cover"
             />

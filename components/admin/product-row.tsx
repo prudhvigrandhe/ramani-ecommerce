@@ -15,7 +15,7 @@ export default function ProductRow({ product }: Props) {
         <div className="relative h-[60px] w-[60px] overflow-hidden rounded-lg bg-gray-100">
           {product.image ? (
             <Image
-              src={product.image}
+            src={product.imageThumbnail || product.image}
               alt={product.name}
               fill
               sizes="60px"

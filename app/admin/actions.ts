@@ -1,3 +1,4 @@
+
 "use server";
 
 import { supabaseAdmin } from "@/lib/supabase-admin";
@@ -19,9 +20,7 @@ function getSizeStock(formData: FormData) {
   const sizeStock: Record<string, number> = {};
 
   for (const size of availableSizes) {
-    const value = Number(
-      formData.get(`stock_${size}`)
-    );
+    const value = Number(formData.get(`stock_${size}`));
 
     if (Number.isFinite(value) && value > 0) {
       sizeStock[size] = Math.floor(value);
@@ -32,16 +31,12 @@ function getSizeStock(formData: FormData) {
 }
 
 function isValidImageUrl(value: string) {
-  if (!value) {
-    return false;
-  }
+  if (!value) return false;
 
-  // Allow existing local/public images.
   if (value.startsWith("/")) {
     return value.length > 1;
   }
 
-  // Allow externally hosted images only over HTTPS.
   try {
     const url = new URL(value);
 
@@ -97,6 +92,66 @@ function getProductImages(formData: FormData) {
   };
 }
 
+function getProductImageThumbnails(
+  formData: FormData,
+  image: string,
+  images: string[]
+) {
+  const submittedThumbnail = String(
+    formData.get("image_thumbnail") ?? ""
+  ).trim();
+
+  // Existing products without thumbnails use their original image.
+  const imageThumbnail =
+    submittedThumbnail || image;
+
+  if (!isValidImageUrl(imageThumbnail)) {
+    throw new Error("Invalid main image thumbnail.");
+  }
+
+  let imagesThumbnails: string[];
+
+  try {
+    imagesThumbnails = JSON.parse(
+      String(formData.get("images_thumbnail") ?? "[]")
+    );
+  } catch {
+    throw new Error("Invalid gallery thumbnails.");
+  }
+
+  if (!Array.isArray(imagesThumbnails)) {
+    throw new Error("Invalid gallery thumbnails.");
+  }
+
+  if (
+    imagesThumbnails.some(
+      (item) =>
+        typeof item !== "string" ||
+        !isValidImageUrl(item)
+    )
+  ) {
+    throw new Error(
+      "One or more thumbnails are invalid."
+    );
+  }
+
+  // Preserve compatibility with existing products.
+  if (imagesThumbnails.length === 0 && images.length > 0) {
+    imagesThumbnails = [...images];
+  }
+
+  if (imagesThumbnails.length !== images.length) {
+    throw new Error(
+      "Gallery images and thumbnails do not match."
+    );
+  }
+
+  return {
+    imageThumbnail,
+    imagesThumbnails,
+  };
+}
+
 export async function addProduct(formData: FormData) {
   await requireAdmin();
 
@@ -122,10 +177,16 @@ export async function addProduct(formData: FormData) {
     formData.get("category")
   );
 
+  const { image, images } = getProductImages(formData);
+
   const {
+    imageThumbnail,
+    imagesThumbnails,
+  } = getProductImageThumbnails(
+    formData,
     image,
-    images,
-  } = getProductImages(formData);
+    images
+  );
 
   const selectedSizes = formData.getAll(
     "available_sizes"
@@ -133,7 +194,6 @@ export async function addProduct(formData: FormData) {
 
   const sizeStock = getSizeStock(formData);
 
-  // Product Specifications
   const fabric = String(
     formData.get("fabric") ?? ""
   );
@@ -182,17 +242,19 @@ export async function addProduct(formData: FormData) {
       price,
       original_price: originalPrice,
       rating,
+
       image,
       images,
+
+      image_thumbnail: imageThumbnail,
+      images_thumbnail: imagesThumbnails,
+
       description,
 
-      stock:
-        Object.keys(sizeStock).length > 0,
+      stock: Object.keys(sizeStock).length > 0,
 
       category_id: categoryId,
-
       available_sizes: selectedSizes,
-
       size_stock: sizeStock,
 
       fabric,
@@ -208,7 +270,6 @@ export async function addProduct(formData: FormData) {
       is_best_seller: isBestSeller,
       is_new_arrival: isNewArrival,
 
-      // New products start as drafts.
       is_published: false,
     });
 
@@ -268,10 +329,16 @@ export async function updateProduct(
     formData.get("category")
   );
 
+  const { image, images } = getProductImages(formData);
+
   const {
+    imageThumbnail,
+    imagesThumbnails,
+  } = getProductImageThumbnails(
+    formData,
     image,
-    images,
-  } = getProductImages(formData);
+    images
+  );
 
   const selectedSizes = formData.getAll(
     "available_sizes"
@@ -279,7 +346,6 @@ export async function updateProduct(
 
   const sizeStock = getSizeStock(formData);
 
-  // Product Specifications
   const fabric = String(
     formData.get("fabric") ?? ""
   );
@@ -334,12 +400,13 @@ export async function updateProduct(
       image,
       images,
 
-      available_sizes: selectedSizes,
+      image_thumbnail: imageThumbnail,
+      images_thumbnail: imagesThumbnails,
 
+      available_sizes: selectedSizes,
       size_stock: sizeStock,
 
-      stock:
-        Object.keys(sizeStock).length > 0,
+      stock: Object.keys(sizeStock).length > 0,
 
       fabric,
       fit,
@@ -401,15 +468,13 @@ export async function uploadProductImage(file: File) {
     throw new Error("Only image files are allowed.");
   }
 
-  // Maximum 5 MB
   if (file.size > 5 * 1024 * 1024) {
     throw new Error("Image must be smaller than 5 MB.");
   }
 
-  const extension =
-    file.name.includes(".")
-      ? file.name.split(".").pop()?.toLowerCase()
-      : "";
+  const extension = file.name.includes(".")
+    ? file.name.split(".").pop()?.toLowerCase()
+    : "";
 
   const allowedExtensions = [
     "jpg",
@@ -436,6 +501,7 @@ export async function uploadProductImage(file: File) {
     .from("products")
     .upload(fileName, arrayBuffer, {
       contentType: file.type,
+      cacheControl: "31536000",
       upsert: false,
     });
 

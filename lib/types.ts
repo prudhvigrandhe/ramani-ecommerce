@@ -15,6 +15,9 @@ export type Product = {
   image: string;
   images: string[];
 
+  imageThumbnail?: string;
+  imagesThumbnail?: string[];
+
   stock: boolean;
   availableSizes: string[];
 
