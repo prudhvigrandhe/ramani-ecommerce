@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useEffect } from "react";
@@ -10,36 +11,15 @@ type Props = {
 };
 
 const menuItems = [
-  {
-    title: "Home",
-    href: "/",
-  },
-  {
-    title: "Dresses",
-    href: "/products?category=Dresses",
-  },
-  {
-    title: "Sarees",
-    href: "/products?category=Sarees",
-  },
-  {
-    title: "Kurtas",
-    href: "/products?category=Kurtas",
-  },
-  {
-    title: "Tops",
-    href: "/products?category=Tops",
-  },
-  {
-    title: "Orders",
-    href: "/orders",
-  },
+  { title: "Home", href: "/" },
+  { title: "Dresses", href: "/products?category=Dresses" },
+  { title: "Sarees", href: "/products?category=Sarees" },
+  { title: "Kurtas", href: "/products?category=Kurtas" },
+  { title: "Tops", href: "/products?category=Tops" },
+  { title: "Orders", href: "/orders" },
 ];
 
-export default function MobileMenu({
-  open,
-  onClose,
-}: Props) {
+export default function MobileMenu({ open, onClose }: Props) {
   useEffect(() => {
     document.body.style.overflow = open ? "hidden" : "";
 
@@ -50,16 +30,21 @@ export default function MobileMenu({
 
   return (
     <>
-      {/* Overlay */}
       <div
         onClick={onClose}
+        aria-hidden="true"
         className={`fixed inset-0 z-40 bg-black/40 transition-opacity duration-300 ${
           open ? "visible opacity-100" : "invisible opacity-0"
         }`}
       />
 
-      {/* Sidebar */}
       <aside
+        id="mobile-navigation"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Mobile navigation menu"
+        aria-hidden={!open}
+        inert={!open}
         className={`fixed left-0 top-0 z-50 h-screen w-64 max-w-[75vw] overflow-y-auto bg-white shadow-xl transition-transform duration-300 ${
           open ? "translate-x-0" : "-translate-x-full"
         }`}
@@ -70,14 +55,16 @@ export default function MobileMenu({
           </h2>
 
           <button
+            type="button"
             onClick={onClose}
+            aria-label="Close navigation menu"
             className="rounded-full p-2 transition hover:bg-gray-100"
           >
-            <X className="h-6 w-6" />
+            <X aria-hidden="true" className="h-6 w-6" />
           </button>
         </div>
 
-        <nav className="flex flex-col py-4">
+        <nav aria-label="Mobile navigation" className="flex flex-col py-4">
           {menuItems.map((item) => (
             <Link
               key={item.title}
