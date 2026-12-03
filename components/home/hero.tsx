@@ -1,34 +1,11 @@
 
-"use client";
-
-import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { ChevronLeft, ChevronRight } from "lucide-react";
 import { heroSlides } from "@/lib/data/hero-slides";
+import HeroCarouselControls from "./hero-carousel-controls";
 
 export default function Hero() {
-  const [current, setCurrent] = useState(0);
-
-  useEffect(() => {
-    const interval = setInterval(() => {
-      setCurrent((prev) => (prev + 1) % heroSlides.length);
-    }, 5000);
-
-    return () => clearInterval(interval);
-  }, []);
-
-  const previousSlide = () => {
-    setCurrent((prev) =>
-      prev === 0 ? heroSlides.length - 1 : prev - 1
-    );
-  };
-
-  const nextSlide = () => {
-    setCurrent((prev) => (prev + 1) % heroSlides.length);
-  };
-
-  const slide = heroSlides[current];
+  const slide = heroSlides[0];
 
   return (
     <section className="mx-auto mt-4 max-w-7xl px-3 sm:mt-6 sm:px-4">
@@ -60,13 +37,13 @@ export default function Hero() {
             </Link>
           </div>
 
-          {/* Right Image */}
+          {/* Hero Image */}
           <div className="relative mx-auto aspect-[4/3] w-full max-w-[260px] sm:max-w-sm lg:aspect-square lg:max-w-md">
             <Image
               src={slide.image}
-              alt={slide.title}
+              alt="Ramani women's fashion collection"
               fill
-              loading="eager"
+              priority
               fetchPriority="high"
               sizes="(max-width: 640px) 80vw, (max-width: 1024px) 50vw, 40vw"
               className="object-contain"
@@ -74,39 +51,7 @@ export default function Hero() {
           </div>
         </div>
 
-        {/* Left Arrow */}
-        <button
-          onClick={previousSlide}
-          aria-label="Previous slide"
-          className="absolute left-2 top-1/2 -translate-y-1/2 rounded-full bg-white p-2 shadow-lg transition hover:scale-110 sm:left-5 sm:p-3"
-        >
-          <ChevronLeft className="h-5 w-5 sm:h-6 sm:w-6" />
-        </button>
-
-        {/* Right Arrow */}
-        <button
-          onClick={nextSlide}
-          aria-label="Next slide"
-          className="absolute right-2 top-1/2 -translate-y-1/2 rounded-full bg-white p-2 shadow-lg transition hover:scale-110 sm:right-5 sm:p-3"
-        >
-          <ChevronRight className="h-5 w-5 sm:h-6 sm:w-6" />
-        </button>
-
-        {/* Dots */}
-        <div className="absolute bottom-3 left-1/2 flex -translate-x-1/2 gap-2 sm:bottom-6 sm:gap-3">
-          {heroSlides.map((_, index) => (
-            <button
-              key={index}
-              onClick={() => setCurrent(index)}
-              aria-label={`Go to slide ${index + 1}`}
-              className={`h-2.5 w-2.5 rounded-full transition sm:h-3 sm:w-3 ${
-                current === index
-                  ? "bg-[#5B214B]"
-                  : "bg-gray-300"
-              }`}
-            />
-          ))}
-        </div>
+        <HeroCarouselControls />
       </div>
     </section>
   );
