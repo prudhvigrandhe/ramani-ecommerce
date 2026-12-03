@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useEffect, useState } from "react";
@@ -32,13 +33,9 @@ export default function Hero() {
   return (
     <section className="mx-auto mt-4 max-w-7xl px-3 sm:mt-6 sm:px-4">
       <div className="relative overflow-hidden rounded-2xl bg-[#f7f3f7] sm:rounded-3xl">
-
         <div className="grid items-center gap-4 px-5 py-6 sm:gap-8 sm:px-8 sm:py-10 lg:grid-cols-2 lg:gap-10 lg:px-16 lg:py-12">
-
           {/* Left Content */}
-
           <div className="space-y-3 sm:space-y-5 lg:space-y-6">
-
             <p className="text-xs font-semibold uppercase tracking-[0.25em] text-[#5B214B] sm:text-sm sm:tracking-[0.35em]">
               Ramani Collection
             </p>
@@ -61,28 +58,23 @@ export default function Hero() {
             >
               {slide.button}
             </Link>
-
           </div>
 
           {/* Right Image */}
-
           <div className="relative mx-auto aspect-[4/3] w-full max-w-[260px] sm:max-w-sm lg:aspect-square lg:max-w-md">
-
             <Image
               src={slide.image}
               alt={slide.title}
               fill
-              priority
-              sizes="(max-width:640px)80vw,(max-width:1024px)50vw,40vw"
+              loading="eager"
+              fetchPriority="high"
+              sizes="(max-width: 640px) 80vw, (max-width: 1024px) 50vw, 40vw"
               className="object-contain"
             />
-
           </div>
-
         </div>
 
         {/* Left Arrow */}
-
         <button
           onClick={previousSlide}
           aria-label="Previous slide"
@@ -92,7 +84,6 @@ export default function Hero() {
         </button>
 
         {/* Right Arrow */}
-
         <button
           onClick={nextSlide}
           aria-label="Next slide"
@@ -102,9 +93,7 @@ export default function Hero() {
         </button>
 
         {/* Dots */}
-
         <div className="absolute bottom-3 left-1/2 flex -translate-x-1/2 gap-2 sm:bottom-6 sm:gap-3">
-
           {heroSlides.map((_, index) => (
             <button
               key={index}
@@ -117,9 +106,7 @@ export default function Hero() {
               }`}
             />
           ))}
-
         </div>
-
       </div>
     </section>
   );
