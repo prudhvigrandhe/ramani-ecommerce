@@ -1,15 +1,13 @@
+
 "use client";
 
-import { Star } from "lucide-react";
 import { Product } from "@/lib/types";
 
 type Props = {
   product: Product;
 };
 
-export default function ProductPreviewCard({
-  product,
-}: Props) {
+export default function ProductPreviewCard({ product }: Props) {
   const discount =
     product.originalPrice > 0
       ? Math.round(
@@ -19,9 +17,7 @@ export default function ProductPreviewCard({
         )
       : 0;
 
-  const inStockSizes = Object.entries(
-    product.sizeStock ?? {}
-  )
+  const inStockSizes = Object.entries(product.sizeStock ?? {})
     .filter(([, stock]) => Number(stock) > 0)
     .map(([size]) => size);
 
@@ -37,20 +33,17 @@ export default function ProductPreviewCard({
   } else if (product.is_best_seller) {
     badge = {
       text: "BEST SELLER",
-      className:
-        "bg-amber-100 text-amber-700 border border-amber-300",
+      className: "bg-amber-100 text-amber-700 border border-amber-300",
     };
   } else if (product.is_new_arrival) {
     badge = {
       text: "NEW",
-      className:
-        "bg-blue-100 text-blue-700 border border-blue-300",
+      className: "bg-blue-100 text-blue-700 border border-blue-300",
     };
   } else if (product.is_trending) {
     badge = {
       text: "TRENDING",
-      className:
-        "bg-orange-100 text-orange-700 border border-orange-300",
+      className: "bg-orange-100 text-orange-700 border border-orange-300",
     };
   }
 
@@ -71,7 +64,7 @@ export default function ProductPreviewCard({
         <div className="relative aspect-[3/4] overflow-hidden bg-gray-100">
           {product.image ? (
             <img
-            src={product.imageThumbnail || product.image}
+              src={product.imageThumbnail || product.image}
               alt={product.name}
               className="h-full w-full object-cover"
             />
@@ -97,29 +90,15 @@ export default function ProductPreviewCard({
 
         {/* Product Details */}
         <div className="space-y-3 p-5">
-          <p className="text-sm text-gray-500">
-            {product.category}
-          </p>
+          <p className="text-sm text-gray-500">{product.category}</p>
 
-          <h3 className="text-lg font-semibold">
-            {product.name}
-          </h3>
+          <h3 className="text-lg font-semibold">{product.name}</h3>
 
           <div className="flex items-center gap-2">
-            <span className="text-lg font-bold">
-              ₹{product.price}
-            </span>
+            <span className="text-lg font-bold">₹{product.price}</span>
 
             <span className="text-sm text-gray-400 line-through">
               ₹{product.originalPrice}
-            </span>
-          </div>
-
-          <div className="flex items-center gap-2">
-            <Star className="h-4 w-4 fill-yellow-500 text-yellow-500" />
-
-            <span className="text-sm">
-              {product.rating}
             </span>
           </div>
 

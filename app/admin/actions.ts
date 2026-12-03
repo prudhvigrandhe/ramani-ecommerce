@@ -165,9 +165,6 @@ export async function addProduct(formData: FormData) {
     formData.get("originalPrice")
   );
 
-  const rating = Number(
-    formData.get("rating")
-  );
 
   const description = String(
     formData.get("description") ?? ""
@@ -241,7 +238,7 @@ export async function addProduct(formData: FormData) {
       name,
       price,
       original_price: originalPrice,
-      rating,
+      rating: 0,
 
       image,
       images,
@@ -317,9 +314,6 @@ export async function updateProduct(
     formData.get("originalPrice")
   );
 
-  const rating = Number(
-    formData.get("rating")
-  );
 
   const description = String(
     formData.get("description") ?? ""
@@ -393,7 +387,6 @@ export async function updateProduct(
       name,
       price,
       original_price: originalPrice,
-      rating,
       description,
       category_id: categoryId,
 

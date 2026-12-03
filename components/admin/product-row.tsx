@@ -1,3 +1,4 @@
+
 import Image from "next/image";
 import { Pencil, Eye } from "lucide-react";
 import { Product } from "@/lib/types";
@@ -15,7 +16,7 @@ export default function ProductRow({ product }: Props) {
         <div className="relative h-[60px] w-[60px] overflow-hidden rounded-lg bg-gray-100">
           {product.image ? (
             <Image
-            src={product.imageThumbnail || product.image}
+              src={product.imageThumbnail || product.image}
               alt={product.name}
               fill
               sizes="60px"
@@ -29,21 +30,11 @@ export default function ProductRow({ product }: Props) {
         </div>
       </td>
 
-      <td className="p-4 font-medium">
-        {product.name}
-      </td>
+      <td className="p-4 font-medium">{product.name}</td>
 
-      <td className="p-4">
-        {product.category}
-      </td>
+      <td className="p-4">{product.category}</td>
 
-      <td className="p-4">
-        ₹{product.price}
-      </td>
-
-      <td className="p-4">
-        ⭐ {product.rating}
-      </td>
+      <td className="p-4">₹{product.price}</td>
 
       <td className="p-4">
         {product.is_published ? (
@@ -64,8 +55,9 @@ export default function ProductRow({ product }: Props) {
               href={`/admin/preview-product/${product.id}`}
               className="text-purple-600 transition hover:text-purple-800"
               title="Preview product"
+              aria-label={`Preview ${product.name}`}
             >
-              <Eye className="h-5 w-5" />
+              <Eye aria-hidden="true" className="h-5 w-5" />
             </Link>
           )}
 
@@ -73,8 +65,9 @@ export default function ProductRow({ product }: Props) {
             href={`/admin/edit-product/${product.id}`}
             className="text-blue-600 transition hover:text-blue-800"
             title="Edit product"
+            aria-label={`Edit ${product.name}`}
           >
-            <Pencil className="h-5 w-5" />
+            <Pencil aria-hidden="true" className="h-5 w-5" />
           </Link>
 
           <DeleteProductButton productId={product.id} />

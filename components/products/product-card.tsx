@@ -2,7 +2,7 @@
 "use client";
 
 import Link from "next/link";
-import { ShoppingBag, Star, Eye } from "lucide-react";
+import { ShoppingBag, Eye } from "lucide-react";
 import { Product } from "@/lib/types";
 import WishlistButton from "@/components/ui/wishlist-button";
 import { useCartStore } from "@/store/cart-store";
@@ -67,7 +67,7 @@ export default function ProductCard({ product }: Props) {
   };
 
   return (
-    <article className="group overflow-hidden rounded-2xl border bg-white shadow-md transition duration-300 hover:-translate-y-3 hover:shadow-2xl sm:rounded-3xl">
+    <article className="group relative overflow-hidden rounded-2xl border bg-white shadow-md transition duration-300 hover:-translate-y-3 hover:shadow-2xl sm:rounded-3xl">
       <Link
         href={`/products/${product.id}`}
         aria-label={`View ${product.name}`}
@@ -128,21 +128,6 @@ export default function ProductCard({ product }: Props) {
             <span className="text-[10px] text-gray-600 line-through sm:text-sm">
               ₹{product.originalPrice}
             </span>
-          </div>
-
-          <div className="flex items-center justify-between">
-            <div
-              className="flex items-center gap-0.5 text-yellow-700 sm:gap-1"
-              aria-label={`Rating ${product.rating} out of 5`}
-            >
-              <Star
-                aria-hidden="true"
-                className="h-3.5 w-3.5 fill-yellow-500 sm:h-4 sm:w-4"
-              />
-              <span className="text-xs sm:text-sm">
-                {product.rating}
-              </span>
-            </div>
           </div>
         </div>
       </Link>

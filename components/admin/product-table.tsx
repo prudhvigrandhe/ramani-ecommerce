@@ -1,3 +1,4 @@
+
 import Link from "next/link";
 import ProductRow from "./product-row";
 import DeleteProductButton from "./delete-product-button";
@@ -20,17 +21,14 @@ export default async function ProductTable({ page }: Props) {
   if (totalProducts === 0) {
     return (
       <div className="rounded-2xl border bg-white p-10 text-center shadow-sm">
-        <p className="text-gray-500">
-          No products found.
-        </p>
+        <p className="text-gray-500">No products found.</p>
       </div>
     );
   }
 
   return (
     <div>
-      {/* ================= DESKTOP TABLE ================= */}
-
+      {/* DESKTOP TABLE */}
       <div className="hidden overflow-hidden rounded-2xl border bg-white shadow-sm md:block">
         <div className="overflow-x-auto">
           <table className="w-full">
@@ -40,7 +38,6 @@ export default async function ProductTable({ page }: Props) {
                 <th className="p-4 text-left">Product</th>
                 <th className="p-4 text-left">Category</th>
                 <th className="p-4 text-left">Price</th>
-                <th className="p-4 text-left">Rating</th>
                 <th className="p-4 text-left">Status</th>
                 <th className="p-4 text-left">Actions</th>
               </tr>
@@ -48,18 +45,14 @@ export default async function ProductTable({ page }: Props) {
 
             <tbody>
               {products.map((product) => (
-                <ProductRow
-                  key={product.id}
-                  product={product}
-                />
+                <ProductRow key={product.id} product={product} />
               ))}
             </tbody>
           </table>
         </div>
       </div>
 
-      {/* ================= MOBILE PRODUCTS ================= */}
-
+      {/* MOBILE PRODUCTS */}
       <div className="space-y-3 md:hidden">
         {products.map((product) => (
           <div
@@ -67,12 +60,10 @@ export default async function ProductTable({ page }: Props) {
             className="rounded-2xl border bg-white p-4 shadow-sm"
           >
             <div className="flex gap-4">
-              {/* Product Image */}
-
               <div className="relative h-24 w-20 shrink-0 overflow-hidden rounded-xl bg-gray-100">
                 {product.image ? (
                   <Image
-                  src={product.imageThumbnail || product.image}
+                    src={product.imageThumbnail || product.image}
                     alt={product.name}
                     fill
                     sizes="80px"
@@ -84,8 +75,6 @@ export default async function ProductTable({ page }: Props) {
                   </div>
                 )}
               </div>
-
-              {/* Product Details */}
 
               <div className="min-w-0 flex-1">
                 <h3 className="line-clamp-2 font-semibold text-gray-900">
@@ -99,12 +88,6 @@ export default async function ProductTable({ page }: Props) {
                 <p className="mt-2 font-semibold text-[#5B214B]">
                   ₹{product.price}
                 </p>
-
-                <p className="mt-1 text-xs text-gray-500">
-                  ⭐ {product.rating}
-                </p>
-
-                {/* Status */}
 
                 <div className="mt-2">
                   {product.is_published ? (
@@ -120,11 +103,7 @@ export default async function ProductTable({ page }: Props) {
               </div>
             </div>
 
-            {/* Actions */}
-
             <div className="mt-4 flex gap-2 border-t pt-3">
-              {/* Preview */}
-
               {!product.is_published && (
                 <Link
                   href={`/admin/preview-product/${product.id}`}
@@ -135,8 +114,6 @@ export default async function ProductTable({ page }: Props) {
                 </Link>
               )}
 
-              {/* Edit */}
-
               <Link
                 href={`/admin/edit-product/${product.id}`}
                 className="flex flex-1 items-center justify-center gap-2 rounded-xl border border-[#5B214B] px-3 py-2.5 text-sm font-semibold text-[#5B214B] transition hover:bg-[#5B214B] hover:text-white"
@@ -145,24 +122,17 @@ export default async function ProductTable({ page }: Props) {
                 Edit
               </Link>
 
-              {/* Delete */}
-
               <div className="flex-1">
-                <DeleteProductButton
-                  productId={product.id}
-                />
+                <DeleteProductButton productId={product.id} />
               </div>
             </div>
           </div>
         ))}
       </div>
 
-      {/* ================= PAGINATION ================= */}
-
+      {/* PAGINATION */}
       {totalPages > 1 && (
         <div className="mt-6 flex items-center justify-between rounded-2xl border bg-white px-4 py-3 shadow-sm">
-          {/* Previous */}
-
           {currentPage > 1 ? (
             <Link
               href={`/admin?page=${currentPage - 1}`}
@@ -176,34 +146,27 @@ export default async function ProductTable({ page }: Props) {
             </span>
           )}
 
-          {/* Page Numbers */}
-
           <div className="hidden items-center gap-2 sm:flex">
-            {Array.from(
-              { length: totalPages },
-              (_, index) => index + 1
-            ).map((pageNumber) => (
-              <Link
-                key={pageNumber}
-                href={`/admin?page=${pageNumber}`}
-                className={`flex h-9 w-9 items-center justify-center rounded-lg text-sm font-semibold transition ${
-                  pageNumber === currentPage
-                    ? "bg-[#5B214B] text-white"
-                    : "border hover:bg-gray-50"
-                }`}
-              >
-                {pageNumber}
-              </Link>
-            ))}
+            {Array.from({ length: totalPages }, (_, index) => index + 1).map(
+              (pageNumber) => (
+                <Link
+                  key={pageNumber}
+                  href={`/admin?page=${pageNumber}`}
+                  className={`flex h-9 w-9 items-center justify-center rounded-lg text-sm font-semibold transition ${
+                    pageNumber === currentPage
+                      ? "bg-[#5B214B] text-white"
+                      : "border hover:bg-gray-50"
+                  }`}
+                >
+                  {pageNumber}
+                </Link>
+              )
+            )}
           </div>
-
-          {/* Mobile page indicator */}
 
           <span className="text-sm font-medium text-gray-600 sm:hidden">
             {currentPage} / {totalPages}
           </span>
-
-          {/* Next */}
 
           {currentPage < totalPages ? (
             <Link

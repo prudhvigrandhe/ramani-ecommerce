@@ -134,13 +134,6 @@ export default function ProductForm({
         defaultValue={product?.category}
       />
 
-      <input
-        name="rating"
-        type="number"
-        step="0.1"
-        defaultValue={product?.rating ?? 4.8}
-        className="w-full rounded-xl border p-3"
-      />
 
       <textarea
         name="description"
