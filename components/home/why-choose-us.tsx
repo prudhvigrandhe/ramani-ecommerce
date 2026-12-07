@@ -18,8 +18,8 @@ import {
     },
     {
       icon: RotateCcw,
-      title: "Easy Returns",
-      description: "Simple 7-day return policy.",
+      title: "Customer Support",
+description: "We're here to help with damaged, defective or incorrect orders.",
     },
     {
       icon: BadgeCheck,
