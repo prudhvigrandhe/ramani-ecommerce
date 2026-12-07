@@ -1,239 +1,257 @@
+
 import type { Metadata } from "next";
-import Link from "next/link";
 
 export const metadata: Metadata = {
-    title: "Terms & Conditions",
-    description:
-      "Read Ramani's Terms & Conditions covering products, orders, pricing, payments and order cancellation.",
-    alternates: {
-      canonical: "/terms",
-    },
-  };
+  title: "Terms & Conditions | Ramani",
+  description: "Read the terms and conditions for using the Ramani website and placing orders.",
+  alternates: {
+    canonical: "/terms",
+  },
+};
+
 export default function TermsPage() {
   return (
     <main className="mx-auto max-w-4xl px-6 py-12">
-      <div className="mb-10">
-        <p className="text-sm font-semibold uppercase tracking-[0.25em] text-[#5B214B]">
-          Ramani
-        </p>
+      <h1 className="mb-3 text-3xl font-semibold text-[#5B214B]">
+        Terms & Conditions
+      </h1>
 
-        <h1 className="mt-3 text-4xl font-bold">
-          Terms & Conditions
-        </h1>
+      <p className="mb-8 text-sm text-gray-500">
+        Last updated: December 2026
+      </p>
 
-        <p className="mt-3 text-gray-500">
-          Last updated: September 2026
-        </p>
-      </div>
-
-      <div className="space-y-10 leading-7 text-gray-700">
+      <div className="space-y-8 text-gray-700 leading-7">
         <section>
-          <h2 className="mb-3 text-2xl font-semibold text-gray-900">
-            1. About Ramani
+          <h2 className="mb-3 text-xl font-semibold text-gray-900">
+            1. Introduction
           </h2>
-
           <p>
-            Ramani is an online store offering women's fashion
-            products and accessories.
-          </p>
-
-          <p className="mt-3">
-            By using the Ramani website or placing an order, you
-            agree to these Terms & Conditions and the policies
-            published on our website.
+            Welcome to Ramani. By accessing or using our website, you agree
+            to these Terms & Conditions. Please read them carefully before
+            browsing our website or placing an order. If you do not agree
+            with these terms, please do not use our website.
           </p>
         </section>
 
         <section>
-          <h2 className="mb-3 text-2xl font-semibold text-gray-900">
-            2. Products and Information
+          <h2 className="mb-3 text-xl font-semibold text-gray-900">
+            2. Products and Availability
           </h2>
-
           <p>
-            We make reasonable efforts to ensure that product names,
-            descriptions, images, prices, sizes, and availability are
-            displayed accurately.
+            Ramani offers women&apos;s clothing and fashion products. We make
+            reasonable efforts to display product descriptions, images,
+            colours, sizes, and other details accurately. However, actual
+            colours may vary slightly depending on your screen, device, or
+            display settings.
           </p>
-
           <p className="mt-3">
-            Product colours may appear slightly different depending
-            on the customer's device, display settings, lighting, or
-            photography conditions.
-          </p>
-
-          <p className="mt-3">
-            Product availability may change without notice.
+            All products are subject to availability. Product listings may
+            be updated, changed, or discontinued without prior notice.
+            If a product becomes unavailable after an order is placed, we
+            will contact you regarding the order and any applicable refund.
           </p>
         </section>
 
         <section>
-          <h2 className="mb-3 text-2xl font-semibold text-gray-900">
-            3. Orders
+          <h2 className="mb-3 text-xl font-semibold text-gray-900">
+            3. Pricing and Payments
           </h2>
-
           <p>
-            An order is placed when the customer completes the
-            checkout process and the required payment is successfully
-            processed.
+            All prices are displayed in Indian Rupees (INR). Applicable
+            shipping charges, if any, will be shown during checkout before
+            you complete your order.
           </p>
-
-          <p className="mt-3">
-            Ramani may be unable to fulfil an order if an unexpected
-            inventory issue occurs. In such cases, if payment has
-            already been collected, the applicable refund will be
-            processed.
-          </p>
-        </section>
-
-        <section>
-          <h2 className="mb-3 text-2xl font-semibold text-gray-900">
-            4. Pricing and Payment
-          </h2>
-
-          <p>
-            Product prices and applicable charges are displayed during
-            the shopping and checkout process.
-          </p>
-
           <p className="mt-3">
             Online payments are processed through our payment service
-            provider, Razorpay.
-          </p>
-
-          <p className="mt-3">
-            Ramani may correct pricing or other information displayed
-            on the website if an error is identified.
+            provider, Razorpay. Orders are processed subject to successful
+            payment confirmation. You agree to provide accurate information
+            and use a valid payment method when placing an order.
           </p>
         </section>
 
         <section>
-          <h2 className="mb-3 text-2xl font-semibold text-gray-900">
-            5. Order Cancellation
+          <h2 className="mb-3 text-xl font-semibold text-gray-900">
+            4. Orders and Order Confirmation
           </h2>
-
           <p>
-            Customers may cancel eligible orders while the order is
-            in Pending or Confirmed status.
+            Placing an order on our website is a request to purchase the
+            selected products. Orders are subject to payment verification,
+            product availability, and fulfilment checks. We may contact you
+            if additional information is needed to process your order.
           </p>
-
           <p className="mt-3">
-            Orders cannot normally be cancelled through the website
-            after they have reached the Packed or Shipped stage.
-          </p>
-
-          <p className="mt-3">
-            Please refer to our Cancellation & Refund Policy for
-            further information.
+            An order may be cancelled by Ramani in exceptional circumstances,
+            such as product unavailability or an issue that prevents
+            fulfilment. If payment has already been received for an order
+            that we cancel, the applicable amount will be refunded to the
+            original payment method.
           </p>
         </section>
 
         <section>
-          <h2 className="mb-3 text-2xl font-semibold text-gray-900">
-            6. Returns
+          <h2 className="mb-3 text-xl font-semibold text-gray-900">
+            5. Shipping and Delivery
           </h2>
-
           <p>
-            Ramani currently does not accept product returns after
-            delivery.
+            Orders are dispatched within the timelines described in our
+            Shipping Policy. Delivery timelines may vary depending on the
+            destination, courier partner, and other circumstances beyond
+            our control.
           </p>
-
           <p className="mt-3">
-            Customers should review the product information, size,
-            and other available details before placing an order.
+            Customers are responsible for providing a complete and accurate
+            shipping address, contact number, and pincode.
+          </p>
+          <p className="mt-3">
+            Please read our{" "}
+            <a
+              href="/shipping-policy"
+              className="text-[#5B214B] underline"
+            >
+              Shipping Policy
+            </a>{" "}
+            for further details.
           </p>
         </section>
 
         <section>
-          <h2 className="mb-3 text-2xl font-semibold text-gray-900">
-            7. Shipping
+          <h2 className="mb-3 text-xl font-semibold text-gray-900">
+            6. Cancellation Policy
           </h2>
-
           <p>
-            Ramani ships across India through third-party courier and
-            logistics partners.
+            Customers may request cancellation before an order is shipped.
+            Once an order has been shipped, cancellation may ordinarily
+            not be possible, subject to applicable consumer rights.
           </p>
-
           <p className="mt-3">
-            Delivery times may vary depending on the destination,
-            courier service, and other logistical circumstances.
+            Approved prepaid cancellations will be refunded to the original
+            payment method.
           </p>
-
           <p className="mt-3">
-            Please refer to our Shipping Policy for more information.
+            Please read our{" "}
+            <a
+              href="/cancellation-policy"
+              className="text-[#5B214B] underline"
+            >
+              Cancellation Policy
+            </a>{" "}
+            for the complete details.
           </p>
         </section>
 
         <section>
-          <h2 className="mb-3 text-2xl font-semibold text-gray-900">
-            8. Customer Information
+          <h2 className="mb-3 text-xl font-semibold text-gray-900">
+            7. Returns and Refunds
           </h2>
-
           <p>
-            Customers are responsible for providing accurate
-            information during checkout, including their name, phone
-            number, email address where applicable, and complete
-            delivery address.
+            Return and refund requests are handled according to our Return
+            & Refund Policy. We do not accept returns or exchanges for
+            change of mind, size or fit preferences, colour preferences,
+            or styling preferences.
           </p>
-
           <p className="mt-3">
-            Incorrect or incomplete information may result in delivery
-            delays or failed delivery attempts.
+            Customers may report products that are damaged, defective, or
+            incorrect within the reporting period specified in our policy.
+            Such requests are subject to verification.
           </p>
-
           <p className="mt-3">
-            Please refer to our Privacy Policy for information about
-            how customer information is handled.
+            Please read our{" "}
+            <a
+              href="/refund-policy"
+              className="text-[#5B214B] underline"
+            >
+              Return & Refund Policy
+            </a>{" "}
+            for further details.
           </p>
         </section>
 
         <section>
-          <h2 className="mb-3 text-2xl font-semibold text-gray-900">
-            9. Website Use
+          <h2 className="mb-3 text-xl font-semibold text-gray-900">
+            8. Customer Responsibilities
           </h2>
+          <p className="mb-3">
+            When using our website, you agree to:
+          </p>
+          <ul className="list-disc space-y-2 pl-6">
+            <li>Provide accurate and complete contact and delivery information.</li>
+            <li>Use the website only for lawful purposes.</li>
+            <li>Not attempt to interfere with the website or its security.</li>
+            <li>Not misuse the website to commit fraud or place unauthorised orders.</li>
+            <li>Not copy, distribute, or misuse website content without permission.</li>
+          </ul>
+        </section>
 
+        <section>
+          <h2 className="mb-3 text-xl font-semibold text-gray-900">
+            9. Intellectual Property
+          </h2>
           <p>
-            Customers must not misuse the Ramani website, attempt
-            unauthorized access, interfere with website functionality,
-            or use the website for unlawful purposes.
+            Website content, including text, images, graphics, logos, and
+            design elements, belongs to Ramani or its respective owners
+            and is protected by applicable intellectual property laws.
+            You may not reproduce, distribute, or commercially use this
+            content without prior permission.
           </p>
         </section>
 
         <section>
-          <h2 className="mb-3 text-2xl font-semibold text-gray-900">
-            10. Changes to These Terms
+          <h2 className="mb-3 text-xl font-semibold text-gray-900">
+            10. Limitation of Liability
           </h2>
-
           <p>
-            Ramani may update these Terms & Conditions when our
-            services, policies, or business practices change.
+            Ramani makes reasonable efforts to keep the website accurate,
+            secure, and available. However, temporary interruptions,
+            technical issues, or errors may occur.
           </p>
-
           <p className="mt-3">
-            Updated terms will be published on this page with a
-            revised "Last updated" date.
+            Nothing in these Terms & Conditions is intended to exclude or
+            restrict any rights or remedies that cannot legally be excluded
+            or restricted under applicable law. Our responsibilities will
+            be determined in accordance with applicable laws.
           </p>
         </section>
 
         <section>
-          <h2 className="mb-3 text-2xl font-semibold text-gray-900">
-            11. Contact Us
+          <h2 className="mb-3 text-xl font-semibold text-gray-900">
+            11. Changes to These Terms
           </h2>
-
           <p>
-            If you have questions regarding these Terms & Conditions,
-            please contact Ramani using the contact details provided
-            on our website.
+            We may update these Terms & Conditions from time to time.
+            Updated terms will be published on this page with a revised
+            update date. Your continued use of the website after changes
+            are published will be subject to the updated terms, to the
+            extent permitted by applicable law.
           </p>
         </section>
-      </div>
 
-      <div className="mt-12 border-t pt-8">
-        <Link
-          href="/"
-          className="font-semibold text-[#5B214B] hover:underline"
-        >
-          ← Back to Ramani
-        </Link>
+        <section>
+          <h2 className="mb-3 text-xl font-semibold text-gray-900">
+            12. Contact and Grievance Officer
+          </h2>
+          <p className="mb-3">
+            If you have questions or concerns about these Terms & Conditions,
+            please contact us:
+          </p>
+          <div className="space-y-1">
+            <p><strong>Business Name:</strong> Ramani</p>
+            <p>
+              <strong>Address:</strong> Kanaka Durga Colony, Nalgonda,
+              508001, Telangana, India
+            </p>
+            <p><strong>Grievance Officer:</strong> Sowmya</p>
+            <p>
+              <strong>Email:</strong>{" "}
+              <a
+                href="mailto:ramaniclothing04@gmail.com"
+                className="text-[#5B214B] underline"
+              >
+                ramaniclothing04@gmail.com
+              </a>
+            </p>
+            <p><strong>Phone:</strong> +91 7330682554</p>
+          </div>
+        </section>
       </div>
     </main>
   );

@@ -1,15 +1,13 @@
+
 import Link from "next/link";
 import { Mail, MapPin, Phone } from "lucide-react";
-import {
-  FaInstagram,
-  FaWhatsapp,
-} from "react-icons/fa";
+import { FaInstagram, FaWhatsapp } from "react-icons/fa";
 
 export default function Footer() {
   return (
     <footer className="mt-24 border-t bg-[#faf7f9]">
       <div className="mx-auto max-w-[1600px] px-6 py-16">
-        <div className="grid gap-12 md:grid-cols-2 lg:grid-cols-5">
+        <div className="grid gap-12 md:grid-cols-2 lg:grid-cols-6">
           {/* Brand */}
           <div className="lg:col-span-2">
             <h2 className="text-3xl font-bold tracking-wide text-[#5B214B]">
@@ -25,17 +23,20 @@ export default function Footer() {
 
             <div className="mt-8 space-y-4">
               <div className="flex items-center gap-3 text-gray-700">
-                <MapPin aria-hidden="true" className="h-5 w-5 text-[#5B214B]" />
-                <span>Hyderabad, Telangana, India</span>
+                <MapPin aria-hidden="true" className="h-5 w-5 shrink-0 text-[#5B214B]" />
+                <span>
+                  Kanaka Durga Colony, Nalgonda, 508001,
+                  Telangana, India
+                </span>
               </div>
 
               <div className="flex items-center gap-3 text-gray-700">
-                <Phone aria-hidden="true" className="h-5 w-5 text-[#5B214B]" />
+                <Phone aria-hidden="true" className="h-5 w-5 shrink-0 text-[#5B214B]" />
                 <span>+91 7330682554</span>
               </div>
 
               <div className="flex items-center gap-3 text-gray-700">
-                <Mail aria-hidden="true" className="h-5 w-5 text-[#5B214B]" />
+                <Mail aria-hidden="true" className="h-5 w-5 shrink-0 text-[#5B214B]" />
                 <span>ramaniclothing04@gmail.com</span>
               </div>
             </div>
@@ -58,8 +59,17 @@ export default function Footer() {
             <ul className="space-y-3 text-gray-600">
               <li><Link href="/contact" className="hover:text-[#5B214B]">Contact Us</Link></li>
               <li><Link href="/shipping-policy" className="hover:text-[#5B214B]">Shipping Policy</Link></li>
-              <li><Link href="/refund-policy" className="hover:text-[#5B214B]">Refund & Cancellation</Link></li>
+              <li><Link href="/refund-policy" className="hover:text-[#5B214B]">Return & Refund Policy</Link></li>
+              <li><Link href="/cancellation-policy" className="hover:text-[#5B214B]">Cancellation Policy</Link></li>
+            </ul>
+          </div>
+
+          {/* Policies */}
+          <div>
+            <h3 className="mb-5 text-lg font-semibold text-gray-900">Policies</h3>
+            <ul className="space-y-3 text-gray-600">
               <li><Link href="/privacy" className="hover:text-[#5B214B]">Privacy Policy</Link></li>
+              <li><Link href="/terms" className="hover:text-[#5B214B]">Terms & Conditions</Link></li>
             </ul>
           </div>
 
@@ -68,7 +78,6 @@ export default function Footer() {
             <h3 className="mb-5 text-lg font-semibold text-gray-900">Company</h3>
             <ul className="space-y-3 text-gray-600">
               <li><Link href="/about" className="hover:text-[#5B214B]">About Us</Link></li>
-              <li><Link href="/terms" className="hover:text-[#5B214B]">Terms & Conditions</Link></li>
               <li><Link href="/contact" className="hover:text-[#5B214B]">Contact Us</Link></li>
             </ul>
           </div>
