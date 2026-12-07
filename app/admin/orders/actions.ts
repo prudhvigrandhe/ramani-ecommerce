@@ -1,7 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { supabase } from "@/lib/supabase";
+import { supabaseAdmin } from "@/lib/supabase-admin";
 import { requireAdmin } from "@/lib/admin/auth";
 import { cancelOrder } from "@/lib/orders/cancel-order";
 
@@ -20,9 +20,10 @@ export async function updateOrderStatus(
 ) {
   await requireAdmin();
 
-  /*
-   * Cancellation uses the shared cancellation engine.
-   */
+  if (!Number.isInteger(orderId) || orderId <= 0) {
+    throw new Error("Invalid order ID.");
+  }
+
   if (newStatus === "Cancelled") {
     await cancelOrder(
       orderId,
@@ -30,19 +31,24 @@ export async function updateOrderStatus(
     );
 
     revalidateOrderPaths(orderId);
-
     return;
   }
 
   const { data: order, error: fetchError } =
-    await supabase
+    await supabaseAdmin
       .from("orders")
       .select("id, order_status")
       .eq("id", orderId)
-      .single();
+      .maybeSingle();
 
-  if (fetchError || !order) {
-    throw new Error("Order not found.");
+  if (fetchError) {
+    console.error("ADMIN ORDER FETCH ERROR:", fetchError);
+    throw new Error("Unable to fetch order. Please try again.");
+  }
+
+  if (!order) {
+    console.error("ADMIN ORDER NOT FOUND:", orderId);
+    throw new Error(`Order not found for ID ${orderId}.`);
   }
 
   const currentStatus = order.order_status;
@@ -54,28 +60,32 @@ export async function updateOrderStatus(
   const allowedNextStatuses =
     allowedTransitions[currentStatus];
 
-  if (!allowedNextStatuses) {
-    throw new Error(
-      "Invalid current order status."
-    );
-  }
-
-  if (!allowedNextStatuses.includes(newStatus)) {
+  if (!allowedNextStatuses?.includes(newStatus)) {
     throw new Error(
       `Cannot change order status from ${currentStatus} to ${newStatus}.`
     );
   }
 
-  const { error: updateError } =
-    await supabase
+  const { data: updatedOrder, error: updateError } =
+    await supabaseAdmin
       .from("orders")
       .update({
         order_status: newStatus,
       })
-      .eq("id", orderId);
+      .eq("id", orderId)
+      .eq("order_status", currentStatus)
+      .select("id")
+      .maybeSingle();
 
   if (updateError) {
-    throw new Error(updateError.message);
+    console.error("ADMIN ORDER UPDATE ERROR:", updateError);
+    throw new Error("Unable to update order status.");
+  }
+
+  if (!updatedOrder) {
+    throw new Error(
+      "Order status changed elsewhere. Refresh the page and try again."
+    );
   }
 
   revalidateOrderPaths(orderId);
