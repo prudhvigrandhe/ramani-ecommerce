@@ -1,41 +1,32 @@
+
 import { supabaseAdmin } from "@/lib/supabase-admin";
 import { razorpay } from "@/lib/razorpay";
-import { refundPayment } from "@/lib/razorpay-refund";
+import {
+  getOrCreateRefundOperation,
+  getRefundOperation,
+} from "@/lib/orders/refund-operation";
+import { processRefundOperation } from "@/lib/orders/process-refund-operation";
 
 export async function cancelOrder(
   orderId: number,
   refundReason = "Ramani order cancelled by customer."
 ) {
-  /*
-   * Prepare cancellation atomically:
-   *
-   * - verifies order can be cancelled
-   * - restores exact inventory
-   * - marks order Cancelled
-   * - marks paid orders Refund Pending
-   */
+  // Prepare cancellation and restore inventory atomically.
   const { data: cancellation, error: cancellationError } =
-    await supabaseAdmin.rpc(
-      "prepare_order_cancellation",
-      {
-        p_order_id: orderId,
-      }
-    );
+    await supabaseAdmin.rpc("prepare_order_cancellation", {
+      p_order_id: orderId,
+    });
 
   if (cancellationError) {
-    console.error(
-      "ORDER CANCELLATION PREPARATION ERROR:",
-      cancellationError
-    );
+    console.error("ORDER CANCELLATION PREPARATION ERROR:", cancellationError);
 
     const message = cancellationError.message ?? "";
 
     if (message.includes("ORDER_NOT_CANCELLABLE:")) {
-      const currentStatus =
-        message.split("ORDER_NOT_CANCELLABLE:")[1];
-
       throw new Error(
-        `Cannot cancel an order with status ${currentStatus}.`
+        `Cannot cancel an order with status ${
+          message.split("ORDER_NOT_CANCELLABLE:")[1]
+        }.`
       );
     }
 
@@ -43,14 +34,9 @@ export async function cancelOrder(
       throw new Error("Order not found.");
     }
 
-    throw new Error(
-      "Unable to prepare order cancellation."
-    );
+    throw new Error("Unable to prepare order cancellation.");
   }
 
-  /*
-   * Already completely refunded.
-   */
   if (cancellation?.already_refunded) {
     return {
       cancelled: true,
@@ -59,27 +45,18 @@ export async function cancelOrder(
     };
   }
 
-  /*
-   * Load the order after cancellation preparation.
-   */
-  const { data: order, error: orderError } =
-    await supabaseAdmin
-      .from("orders")
-      .select(
-        "id, order_status, payment_status, total, razorpay_payment_id"
-      )
-      .eq("id", orderId)
-      .single();
+  const { data: order, error: orderError } = await supabaseAdmin
+    .from("orders")
+    .select("id, payment_status, total, razorpay_payment_id")
+    .eq("id", orderId)
+    .single();
 
   if (orderError || !order) {
     throw new Error(
-      "Order was cancelled, but the payment details could not be loaded."
+      "Order was cancelled, but payment details could not be loaded."
     );
   }
 
-  /*
-   * Unpaid orders don't need a refund.
-   */
   if (order.payment_status !== "Refund Pending") {
     return {
       cancelled: true,
@@ -91,41 +68,27 @@ export async function cancelOrder(
   const paymentId = order.razorpay_payment_id;
 
   if (!paymentId) {
-    console.error(
-      "CANCELLED ORDER HAS NO RAZORPAY PAYMENT ID:",
-      orderId
-    );
-
     throw new Error(
       "Order was cancelled, but the payment ID is missing. Please contact support."
     );
   }
 
-  try {
-    /*
-     * Check Razorpay before issuing a refund.
-     *
-     * This prevents duplicate refunds if Razorpay already
-     * processed the refund but our database update failed.
-     */
-    const payment =
-      await razorpay.payments.fetch(paymentId);
+  const sourceId = String(orderId);
 
-    const originalAmount = Math.round(
-      Number(order.total) * 100
-    );
+  // Always retrieve an existing operation before calculating a new refund.
+  let operation = await getRefundOperation(
+    "order_cancellation",
+    sourceId
+  );
 
-    const amountRefunded = Number(
-      payment.amount_refunded ?? 0
-    );
+  if (!operation) {
+    const payment = await razorpay.payments.fetch(paymentId);
 
-    const remainingRefundAmount =
-      originalAmount - amountRefunded;
+    const originalAmount = Math.round(Number(order.total) * 100);
+    const amountRefunded = Number(payment.amount_refunded ?? 0);
+    const remainingAmount = originalAmount - amountRefunded;
 
-    /*
-     * Already fully refunded.
-     */
-    if (remainingRefundAmount <= 0) {
+    if (remainingAmount <= 0) {
       await markPaymentRefunded(orderId);
 
       return {
@@ -135,31 +98,45 @@ export async function cancelOrder(
       };
     }
 
-    /*
-     * Refund only the remaining amount.
-     */
-    await refundPayment(
+    operation = await getOrCreateRefundOperation({
+      sourceType: "order_cancellation",
+      sourceId,
       paymentId,
-      remainingRefundAmount,
-      refundReason
+      amount: remainingAmount,
+      reason: refundReason,
+    });
+  }
+
+  // Do not automatically resubmit pending or uncertain operations.
+  if (operation.status === "processed") {
+    await markPaymentRefunded(orderId);
+
+    return {
+      cancelled: true,
+      refunded: true,
+      alreadyRefunded: true,
+    };
+  }
+
+  if (
+    operation.status === "pending"
+  ) {
+    return {
+      cancelled: true,
+      refunded: false,
+      refundPending: true,
+    };
+  }
+
+  if (operation.status === "failed") {
+    throw new Error(
+      "Order was cancelled, but the refund failed. Please contact support."
     );
+  }
 
-    /*
-     * Confirm Razorpay reflects the complete refund.
-     */
-    const updatedPayment =
-      await razorpay.payments.fetch(paymentId);
+  const result = await processRefundOperation(operation);
 
-    const updatedAmountRefunded = Number(
-      updatedPayment.amount_refunded ?? 0
-    );
-
-    if (updatedAmountRefunded < originalAmount) {
-      throw new Error(
-        "Refund was initiated but is not yet fully reflected by Razorpay."
-      );
-    }
-
+  if (result.status === "processed") {
     await markPaymentRefunded(orderId);
 
     return {
@@ -167,50 +144,36 @@ export async function cancelOrder(
       refunded: true,
       alreadyRefunded: false,
     };
-  } catch (refundError) {
-    console.error(
-      "ORDER CANCELLATION REFUND ERROR:",
-      refundError
-    );
-
-    /*
-     * Important:
-     *
-     * The order remains Cancelled.
-     * Inventory has already been restored.
-     * Payment remains Refund Pending.
-     *
-     * Retrying this function is safe because it checks
-     * Razorpay's actual refund amount first.
-     */
-    throw new Error(
-      "Order was cancelled and stock was restored, but the refund could not be completed automatically. Please try again."
-    );
   }
+
+  return {
+    cancelled: true,
+    refunded: false,
+    refundPending: true,
+  };
 }
 
 async function markPaymentRefunded(orderId: number) {
-  const { error } = await supabaseAdmin
+  const { data, error } = await supabaseAdmin
     .from("orders")
     .update({
       payment_status: "Refunded",
+      refund_status: "refunded",
+      refund_error: null,
+      refund_processing_token: null,
+      refund_processing_until: null,
     })
     .eq("id", orderId)
     .eq("order_status", "Cancelled")
-    .eq("payment_status", "Refund Pending");
+    .eq("payment_status", "Refund Pending")
+    .select("id")
+    .maybeSingle();
 
-  if (error) {
-    console.error(
-      "ORDER REFUNDED STATUS UPDATE ERROR:",
-      error
-    );
+  if (error || !data) {
+    console.error("ORDER REFUNDED STATUS UPDATE ERROR:", error);
 
-    /*
-     * Razorpay has already refunded the payment.
-     * Never issue another refund.
-     */
     throw new Error(
-      "Payment was refunded, but the order payment status could not be updated."
+      "Payment may have been refunded, but the order payment status could not be updated."
     );
   }
 }

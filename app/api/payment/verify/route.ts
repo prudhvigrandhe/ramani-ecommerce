@@ -1,10 +1,171 @@
+
 import { NextRequest, NextResponse } from "next/server";
 import crypto from "crypto";
 
 import { razorpay } from "@/lib/razorpay";
 import { supabaseAdmin } from "@/lib/supabase-admin";
-import { refundPayment } from "@/lib/razorpay-refund";
+import {
+  getOrCreateRefundOperation,
+  getRefundOperation,
+} from "@/lib/orders/refund-operation";
+import { processRefundOperation } from "@/lib/orders/process-refund-operation";
 import { sendOrderConfirmationEmail } from "@/lib/send-order-confirmation-email";
+
+type StockRefundResult =
+  | { status: "processed" }
+  | { status: "already_refunded" }
+  | { status: "processing" }
+  | { status: "pending" }
+  | { status: "unknown" }
+  | { status: "failed" };
+
+/**
+ * Processes or retrieves the existing stock-unavailable refund.
+ * Reuses the original refund operation and idempotency key.
+ */
+async function processPendingPaymentRefund(
+  razorpayOrderId: string,
+  paymentId: string,
+  originalAmount: number
+): Promise<StockRefundResult> {
+  try {
+    let operation = await getRefundOperation(
+      "stock_unavailable",
+      razorpayOrderId
+    );
+
+    if (!operation) {
+      const payment = await razorpay.payments.fetch(paymentId);
+
+      if (
+        payment.order_id !== razorpayOrderId ||
+        payment.status !== "captured"
+      ) {
+        console.error("STOCK REFUND PAYMENT VALIDATION FAILED", {
+          razorpayOrderId,
+          paymentId,
+          paymentOrderId: payment.order_id,
+          paymentStatus: payment.status,
+        });
+
+        return { status: "failed" };
+      }
+
+      const amountRefunded = Number(
+        payment.amount_refunded ?? 0
+      );
+
+      const remainingAmount =
+        originalAmount - amountRefunded;
+
+      if (remainingAmount <= 0) {
+        const { error } = await supabaseAdmin
+          .from("payment_attempts")
+          .update({ status: "refunded" })
+          .eq("razorpay_order_id", razorpayOrderId)
+          .eq("status", "refund_pending");
+
+        if (error) {
+          console.error(
+            "ALREADY REFUNDED PAYMENT STATUS UPDATE ERROR:",
+            error
+          );
+
+          return { status: "unknown" };
+        }
+
+        return { status: "already_refunded" };
+      }
+
+      operation = await getOrCreateRefundOperation({
+        sourceType: "stock_unavailable",
+        sourceId: razorpayOrderId,
+        paymentId,
+        amount: remainingAmount,
+        reason:
+          "Ramani order could not be completed because stock became unavailable.",
+      });
+    }
+
+    if (
+      operation.razorpay_payment_id !== paymentId ||
+      operation.amount <= 0
+    ) {
+      console.error("STOCK REFUND OPERATION VALIDATION FAILED", {
+        razorpayOrderId,
+        operationId: operation.id,
+      });
+
+      return { status: "unknown" };
+    }
+
+    if (operation.status === "processed") {
+      const { error } = await supabaseAdmin
+        .from("payment_attempts")
+        .update({ status: "refunded" })
+        .eq("razorpay_order_id", razorpayOrderId)
+        .eq("status", "refund_pending");
+
+      if (error) {
+        console.error(
+          "REFUNDED PAYMENT STATUS UPDATE ERROR:",
+          error
+        );
+
+        return { status: "unknown" };
+      }
+
+      return { status: "processed" };
+    }
+
+    if (operation.status === "pending") {
+      return { status: "pending" };
+    }
+
+    if (operation.status === "failed") {
+      return { status: "failed" };
+    }
+
+
+    const result = await processRefundOperation(operation);
+
+    if (result.status === "processed") {
+      const { error } = await supabaseAdmin
+        .from("payment_attempts")
+        .update({ status: "refunded" })
+        .eq("razorpay_order_id", razorpayOrderId)
+        .eq("status", "refund_pending");
+
+      if (error) {
+        console.error(
+          "PAYMENT ATTEMPT REFUNDED UPDATE ERROR:",
+          error
+        );
+
+        return { status: "unknown" };
+      }
+
+      return { status: "processed" };
+    }
+
+    if (result.status === "pending") {
+      return { status: "pending" };
+    }
+
+    if (result.status === "unknown") {
+      return { status: "unknown" };
+    }
+
+    if (result.status === "processing") {
+      return { status: "processing" };
+    }
+
+    return { status: "failed" };
+  } catch (error) {
+    console.error("STOCK REFUND PROCESSING ERROR:", error);
+    return { status: "unknown" };
+  }
+}
 
 export async function POST(req: NextRequest) {
   try {
@@ -15,22 +176,20 @@ export async function POST(req: NextRequest) {
     const razorpaySignature = body.razorpay_signature;
 
     /*
-     * We always need the Razorpay order ID.
-     * For already-verified/recovery states, the payment ID
-     * and signature may not be needed from the browser.
+     * 1. Validate Razorpay order ID.
      */
-    if (!razorpayOrderId) {
+    if (
+      typeof razorpayOrderId !== "string" ||
+      !razorpayOrderId.trim()
+    ) {
       return NextResponse.json(
-        {
-          error: "Missing Razorpay order ID.",
-        },
+        { error: "Missing Razorpay order ID." },
         { status: 400 }
       );
     }
 
     /*
-     * 1. Find the payment attempt created when
-     *    the Razorpay order was created.
+     * 2. Fetch payment attempt.
      */
     const {
       data: paymentAttempt,
@@ -48,35 +207,23 @@ export async function POST(req: NextRequest) {
       );
 
       return NextResponse.json(
-        {
-          error: "Unable to verify payment.",
-        },
+        { error: "Unable to verify payment." },
         { status: 500 }
       );
     }
 
     if (!paymentAttempt) {
       return NextResponse.json(
-        {
-          error: "Payment attempt not found.",
-        },
+        { error: "Payment attempt not found." },
         { status: 404 }
       );
     }
 
-    /*
-     * This is the trusted payment ID once Razorpay
-     * has already been verified.
-     *
-     * Never replace this with an arbitrary payment ID
-     * supplied by the browser during recovery.
-     */
     const storedPaymentId =
       paymentAttempt.razorpay_payment_id;
 
     /*
-     * 2. If this payment was already refunded,
-     *    return the refund state.
+     * 3. Already refunded.
      */
     if (paymentAttempt.status === "refunded") {
       return NextResponse.json(
@@ -87,21 +234,16 @@ export async function POST(req: NextRequest) {
           error:
             "Payment was received, but the order could not be completed because the item became unavailable. The payment has been refunded.",
           razorpayOrderId,
-          razorpayPaymentId:
-            storedPaymentId || razorpayPaymentId || null,
+          razorpayPaymentId: storedPaymentId || null,
         },
         { status: 409 }
       );
     }
 
     /*
-     * 3. If this payment is waiting for a refund,
-     *    retry/recover the refund using the TRUSTED
-     *    payment ID stored in the database.
+     * 4. Recover existing pending refund.
      */
-    if (
-      paymentAttempt.status === "refund_pending"
-    ) {
+    if (paymentAttempt.status === "refund_pending") {
       if (!storedPaymentId) {
         console.error(
           "REFUND PENDING BUT PAYMENT ID IS MISSING:",
@@ -120,166 +262,16 @@ export async function POST(req: NextRequest) {
         );
       }
 
-      try {
-        /*
-         * Fetch the payment directly from Razorpay.
-         *
-         * This protects us from accidentally issuing
-         * a second refund if the previous refund succeeded
-         * but our database update failed.
-         */
-        const payment =
-          await razorpay.payments.fetch(
-            storedPaymentId
-          );
+      const result = await processPendingPaymentRefund(
+        razorpayOrderId,
+        storedPaymentId,
+        Number(paymentAttempt.amount)
+      );
 
-        const originalAmount =
-          Number(paymentAttempt.amount);
-
-        const amountRefunded = Number(
-          payment.amount_refunded ?? 0
-        );
-
-        const remainingRefundAmount =
-          originalAmount - amountRefunded;
-
-        /*
-         * Razorpay already shows the full payment
-         * as refunded.
-         */
-        if (remainingRefundAmount <= 0) {
-          const {
-            error: refundedUpdateError,
-          } = await supabaseAdmin
-            .from("payment_attempts")
-            .update({
-              status: "refunded",
-            })
-            .eq(
-              "razorpay_order_id",
-              razorpayOrderId
-            )
-            .eq(
-              "status",
-              "refund_pending"
-            );
-
-          if (refundedUpdateError) {
-            console.error(
-              "REFUNDED STATUS UPDATE ERROR:",
-              refundedUpdateError
-            );
-
-            return NextResponse.json(
-              {
-                error:
-                  "Payment was already refunded, but we could not update the payment record. Please contact support.",
-                paymentVerified: true,
-                refunded: true,
-                razorpayOrderId,
-              },
-              { status: 500 }
-            );
-          }
-
-          return NextResponse.json(
-            {
-              success: false,
-              verified: true,
-              refunded: true,
-              error:
-                "Payment was received, but the item became unavailable. Your payment has been refunded.",
-              razorpayOrderId,
-              razorpayPaymentId: storedPaymentId,
-            },
-            { status: 409 }
-          );
-        }
-
-        /*
-         * Refund only the remaining amount.
-         */
-        await refundPayment(
-          storedPaymentId,
-          remainingRefundAmount
-        );
-
-        /*
-         * Confirm the refund amount with Razorpay
-         * before marking our database as refunded.
-         */
-        const updatedPayment =
-          await razorpay.payments.fetch(
-            storedPaymentId
-          );
-
-        const updatedAmountRefunded =
-          Number(
-            updatedPayment.amount_refunded ?? 0
-          );
-
-        if (
-          updatedAmountRefunded <
-          originalAmount
-        ) {
-          console.error(
-            "REFUND AMOUNT STILL INCOMPLETE:",
-            {
-              originalAmount,
-              updatedAmountRefunded,
-            }
-          );
-
-          return NextResponse.json(
-            {
-              error:
-                "Refund was initiated but is not yet fully reflected by Razorpay. Please contact support.",
-              paymentVerified: true,
-              refundPending: true,
-              razorpayOrderId,
-            },
-            { status: 500 }
-          );
-        }
-
-        const {
-          error: refundedUpdateError,
-        } = await supabaseAdmin
-          .from("payment_attempts")
-          .update({
-            status: "refunded",
-          })
-          .eq(
-            "razorpay_order_id",
-            razorpayOrderId
-          )
-          .eq(
-            "status",
-            "refund_pending"
-          );
-
-        if (refundedUpdateError) {
-          console.error(
-            "REFUNDED STATUS UPDATE ERROR:",
-            refundedUpdateError
-          );
-
-          /*
-           * Razorpay refund already happened.
-           * Do NOT issue another refund.
-           */
-          return NextResponse.json(
-            {
-              error:
-                "Payment was refunded, but we could not update the payment record. Please contact support.",
-              paymentVerified: true,
-              refunded: true,
-              razorpayOrderId,
-            },
-            { status: 500 }
-          );
-        }
-
+      if (
+        result.status === "processed" ||
+        result.status === "already_refunded"
+      ) {
         return NextResponse.json(
           {
             success: false,
@@ -292,28 +284,39 @@ export async function POST(req: NextRequest) {
           },
           { status: 409 }
         );
-      } catch (refundError) {
-        console.error(
-          "REFUND RECOVERY ERROR:",
-          refundError
-        );
+      }
 
+      if (result.status === "processing") {
         return NextResponse.json(
           {
-            error:
-              "Payment was successful, but the refund could not be completed automatically. Please contact support.",
-            paymentVerified: true,
+            success: false,
+            verified: true,
             refundPending: true,
+            error: "Refund is already being processed.",
             razorpayOrderId,
           },
-          { status: 500 }
+          { status: 409 }
         );
       }
+
+      return NextResponse.json(
+        {
+          error:
+            result.status === "pending"
+              ? "Refund is still being processed by Razorpay. Please check again later."
+              : result.status === "unknown"
+                ? "Your refund requires verification. Please contact support."
+                : "Payment was successful, but the refund could not be completed automatically. Please contact support.",
+          paymentVerified: true,
+          refundPending: true,
+          razorpayOrderId,
+        },
+        { status: 500 }
+      );
     }
 
     /*
-     * 4. If this payment was already completed,
-     *    return the existing order and its private token.
+     * 5. Already completed.
      */
     if (paymentAttempt.status === "completed") {
       const {
@@ -324,10 +327,7 @@ export async function POST(req: NextRequest) {
         .select(
           "id, order_number, customer_access_token"
         )
-        .eq(
-          "razorpay_order_id",
-          razorpayOrderId
-        )
+        .eq("razorpay_order_id", razorpayOrderId)
         .maybeSingle();
 
       if (existingOrderError) {
@@ -337,116 +337,100 @@ export async function POST(req: NextRequest) {
         );
 
         return NextResponse.json(
-          {
-            error:
-              "Unable to load completed order.",
-          },
+          { error: "Unable to load completed order." },
           { status: 500 }
         );
       }
+
       if (existingOrder?.id) {
         await sendOrderConfirmationEmail(existingOrder.id);
       }
+
       return NextResponse.json({
         success: true,
         verified: true,
         completed: true,
         alreadyCompleted: true,
-
         razorpayOrderId,
-
-        razorpayPaymentId:
-          storedPaymentId ||
-          razorpayPaymentId ||
-          null,
-
-        orderId:
-          existingOrder?.id ?? null,
-
-        orderNumber:
-          existingOrder?.order_number ?? null,
-
+        razorpayPaymentId: storedPaymentId || null,
+        orderId: existingOrder?.id ?? null,
+        orderNumber: existingOrder?.order_number ?? null,
         customerAccessToken:
-          existingOrder?.customer_access_token ??
-          null,
+          existingOrder?.customer_access_token ?? null,
       });
     }
 
     /*
-     * 5. For a payment that has NOT already been
-     *    marked as paid, the browser must provide
-     *    payment ID + signature.
+     * 6. Validate payment verification details.
      */
     if (
+      typeof razorpayPaymentId !== "string" ||
+      typeof razorpaySignature !== "string" ||
       !razorpayPaymentId ||
       !razorpaySignature
     ) {
       return NextResponse.json(
-        {
-          error:
-            "Missing payment verification details.",
-        },
+        { error: "Missing payment verification details." },
         { status: 400 }
       );
     }
 
     /*
-     * 6. Verify the Razorpay signature unless
-     *    this payment was already marked as paid.
+     * 7. Verify Razorpay signature.
      */
     if (paymentAttempt.status !== "paid") {
-      const generatedSignature = crypto
-        .createHmac(
-          "sha256",
-          process.env.RAZORPAY_KEY_SECRET!
-        )
-        .update(
-          `${razorpayOrderId}|${razorpayPaymentId}`
-        )
-        .digest("hex");
+      const secret = process.env.RAZORPAY_KEY_SECRET;
 
-      if (
-        generatedSignature !==
-        razorpaySignature
-      ) {
-        console.error(
-          "INVALID RAZORPAY SIGNATURE"
-        );
+      if (!secret) {
+        console.error("RAZORPAY_KEY_SECRET IS MISSING");
 
         return NextResponse.json(
-          {
-            error:
-              "Payment verification failed.",
-          },
+          { error: "Payment verification configuration error." },
+          { status: 500 }
+        );
+      }
+
+      const generatedSignature = crypto
+        .createHmac("sha256", secret)
+        .update(`${razorpayOrderId}|${razorpayPaymentId}`)
+        .digest("hex");
+
+      const signatureBuffer = Buffer.from(
+        generatedSignature,
+        "hex"
+      );
+
+      const suppliedSignatureBuffer = Buffer.from(
+        razorpaySignature,
+        "hex"
+      );
+
+      if (
+        signatureBuffer.length !== suppliedSignatureBuffer.length ||
+        !crypto.timingSafeEqual(
+          signatureBuffer,
+          suppliedSignatureBuffer
+        )
+      ) {
+        console.error("INVALID RAZORPAY SIGNATURE");
+
+        return NextResponse.json(
+          { error: "Payment verification failed." },
           { status: 400 }
         );
       }
 
       /*
-       * 7. Fetch payment directly from Razorpay.
+       * 8. Fetch payment from Razorpay.
        */
       const payment =
-        await razorpay.payments.fetch(
-          razorpayPaymentId
-        );
+        await razorpay.payments.fetch(razorpayPaymentId);
 
-      /*
-       * 8. Verify payment belongs to our
-       *    Razorpay order.
-       */
-      if (
-        payment.order_id !==
-        razorpayOrderId
-      ) {
-        console.error(
-          "PAYMENT ORDER ID MISMATCH"
-        );
+      if (payment.order_id !== razorpayOrderId) {
+        console.error("PAYMENT ORDER ID MISMATCH");
 
         return NextResponse.json(
-          {
-            error:
-              "Payment does not belong to this order.",
-          },
+          { error: "Payment does not belong to this order." },
           { status: 400 }
         );
       }
@@ -458,21 +442,13 @@ export async function POST(req: NextRequest) {
         Number(payment.amount) !==
         Number(paymentAttempt.amount)
       ) {
-        console.error(
-          "PAYMENT AMOUNT MISMATCH",
-          {
-            expected:
-              paymentAttempt.amount,
-            received:
-              payment.amount,
-          }
-        );
+        console.error("PAYMENT AMOUNT MISMATCH", {
+          expected: paymentAttempt.amount,
+          received: payment.amount,
+        });
 
         return NextResponse.json(
-          {
-            error:
-              "Payment amount mismatch.",
-          },
+          { error: "Payment amount mismatch." },
           { status: 400 }
         );
       }
@@ -480,29 +456,19 @@ export async function POST(req: NextRequest) {
       /*
        * 10. Verify currency.
        */
-      if (
-        payment.currency !==
-        paymentAttempt.currency
-      ) {
-        console.error(
-          "PAYMENT CURRENCY MISMATCH"
-        );
+      if (payment.currency !== paymentAttempt.currency) {
+        console.error("PAYMENT CURRENCY MISMATCH");
 
         return NextResponse.json(
-          {
-            error:
-              "Payment currency mismatch.",
-          },
+          { error: "Payment currency mismatch." },
           { status: 400 }
         );
       }
 
       /*
-       * 11. Payment must actually be captured.
+       * 11. Payment must be captured.
        */
-      if (
-        payment.status !== "captured"
-      ) {
+      if (payment.status !== "captured") {
         console.error(
           "PAYMENT NOT CAPTURED:",
           payment.status
@@ -518,23 +484,23 @@ export async function POST(req: NextRequest) {
       }
 
       /*
-       * 12. Save the verified payment.
+       * 12. Save verified payment.
        */
       const {
+        data: updatedAttempt,
         error: updateError,
       } = await supabaseAdmin
         .from("payment_attempts")
         .update({
-          razorpay_payment_id:
-            razorpayPaymentId,
+          razorpay_payment_id: razorpayPaymentId,
           status: "paid",
         })
-        .eq(
-          "razorpay_order_id",
-          razorpayOrderId
-        );
+        .eq("razorpay_order_id", razorpayOrderId)
+        .eq("status", paymentAttempt.status)
+        .select("id")
+        .maybeSingle();
 
-      if (updateError) {
+      if (updateError || !updatedAttempt) {
         console.error(
           "PAYMENT ATTEMPT UPDATE ERROR:",
           updateError
@@ -549,26 +515,21 @@ export async function POST(req: NextRequest) {
         );
       }
 
-      /*
-       * From this point onward, use the verified
-       * payment ID stored in our database.
-       */
       paymentAttempt.razorpay_payment_id =
         razorpayPaymentId;
       paymentAttempt.status = "paid";
+    } else if (
+      storedPaymentId &&
+      storedPaymentId !== razorpayPaymentId
+    ) {
+      return NextResponse.json(
+        { error: "Payment ID does not match the recorded payment." },
+        { status: 400 }
+      );
     }
 
     /*
-     * 13. Complete the actual ecommerce order.
-     *
-     * PostgreSQL handles this as one transaction:
-     *
-     * - locks product rows
-     * - checks current size stock
-     * - creates orders row
-     * - creates order_items
-     * - reduces size-specific inventory
-     * - marks payment_attempt as completed
+     * 13. Complete ecommerce order.
      */
     const {
       data: completionResult,
@@ -576,13 +537,12 @@ export async function POST(req: NextRequest) {
     } = await supabaseAdmin.rpc(
       "complete_paid_order",
       {
-        p_razorpay_order_id:
-          razorpayOrderId,
+        p_razorpay_order_id: razorpayOrderId,
       }
     );
 
     /*
-     * 14. Handle insufficient stock separately.
+     * 14. Handle insufficient stock.
      */
     if (completionError) {
       console.error(
@@ -596,21 +556,18 @@ export async function POST(req: NextRequest) {
         );
 
       if (isInsufficientStock) {
-        /*
-         * Mark payment as waiting for refund.
-         */
         const {
+          data: refundPendingAttempt,
           error: refundPendingError,
         } = await supabaseAdmin
           .from("payment_attempts")
           .update({
             status: "refund_pending",
           })
-          .eq(
-            "razorpay_order_id",
-            razorpayOrderId
-          )
-          .eq("status", "paid");
+          .eq("razorpay_order_id", razorpayOrderId)
+          .eq("status", "paid")
+          .select("id")
+          .maybeSingle();
 
         if (refundPendingError) {
           console.error(
@@ -629,12 +586,50 @@ export async function POST(req: NextRequest) {
           );
         }
 
-        /*
-         * IMPORTANT:
-         * Use the verified payment ID stored in
-         * payment_attempts, never an arbitrary ID
-         * supplied by the browser.
-         */
+        // A concurrent request may already have changed the status.
+        if (!refundPendingAttempt) {
+          const { data: latestAttempt, error: latestError } =
+            await supabaseAdmin
+              .from("payment_attempts")
+              .select("status")
+              .eq("razorpay_order_id", razorpayOrderId)
+              .maybeSingle();
+
+          if (latestError || !latestAttempt) {
+            return NextResponse.json(
+              {
+                error: "Unable to determine payment status.",
+                paymentVerified: true,
+                razorpayOrderId,
+              },
+              { status: 500 }
+            );
+          }
+
+          if (latestAttempt.status === "refunded") {
+            return NextResponse.json(
+              {
+                success: false,
+                verified: true,
+                refunded: true,
+                razorpayOrderId,
+              },
+              { status: 409 }
+            );
+          }
+
+          if (latestAttempt.status !== "refund_pending") {
+            return NextResponse.json(
+              {
+                error: "Payment requires support assistance.",
+                paymentVerified: true,
+                razorpayOrderId,
+              },
+              { status: 500 }
+            );
+          }
+        }
+
         const trustedPaymentId =
           paymentAttempt.razorpay_payment_id;
 
@@ -656,170 +651,16 @@ export async function POST(req: NextRequest) {
           );
         }
 
-        try {
-          /*
-           * Check Razorpay first in case a previous
-           * refund already succeeded.
-           */
-          const payment =
-            await razorpay.payments.fetch(
-              trustedPaymentId
-            );
+        const result = await processPendingPaymentRefund(
+          razorpayOrderId,
+          trustedPaymentId,
+          Number(paymentAttempt.amount)
+        );
 
-          const originalAmount =
-            Number(paymentAttempt.amount);
-
-          const amountRefunded =
-            Number(
-              payment.amount_refunded ?? 0
-            );
-
-          const remainingRefundAmount =
-            originalAmount - amountRefunded;
-
-          /*
-           * Already fully refunded.
-           */
-          if (
-            remainingRefundAmount <= 0
-          ) {
-            const {
-              error: refundedUpdateError,
-            } = await supabaseAdmin
-              .from("payment_attempts")
-              .update({
-                status: "refunded",
-              })
-              .eq(
-                "razorpay_order_id",
-                razorpayOrderId
-              )
-              .eq(
-                "status",
-                "refund_pending"
-              );
-
-            if (refundedUpdateError) {
-              console.error(
-                "REFUNDED STATUS UPDATE ERROR:",
-                refundedUpdateError
-              );
-
-              return NextResponse.json(
-                {
-                  error:
-                    "Payment was refunded, but we could not update the payment record. Please contact support.",
-                  paymentVerified: true,
-                  refunded: true,
-                  razorpayOrderId,
-                },
-                { status: 500 }
-              );
-            }
-
-            return NextResponse.json(
-              {
-                success: false,
-                verified: true,
-                refunded: true,
-                error:
-                  "Payment was received, but the item became unavailable. Your payment has been refunded.",
-                razorpayOrderId,
-                razorpayPaymentId:
-                  trustedPaymentId,
-              },
-              { status: 409 }
-            );
-          }
-
-          /*
-           * Refund the remaining amount.
-           */
-          await refundPayment(
-            trustedPaymentId,
-            remainingRefundAmount
-          );
-
-          /*
-           * Confirm Razorpay now shows the full
-           * amount as refunded.
-           */
-          const updatedPayment =
-            await razorpay.payments.fetch(
-              trustedPaymentId
-            );
-
-          const updatedAmountRefunded =
-            Number(
-              updatedPayment.amount_refunded ??
-                0
-            );
-
-          if (
-            updatedAmountRefunded <
-            originalAmount
-          ) {
-            console.error(
-              "REFUND AMOUNT STILL INCOMPLETE:",
-              {
-                originalAmount,
-                updatedAmountRefunded,
-              }
-            );
-
-            return NextResponse.json(
-              {
-                error:
-                  "Refund was initiated but is not yet fully reflected by Razorpay. Please contact support.",
-                paymentVerified: true,
-                refundPending: true,
-                razorpayOrderId,
-              },
-              { status: 500 }
-            );
-          }
-
-          /*
-           * Refund succeeded.
-           */
-          const {
-            error: refundedUpdateError,
-          } = await supabaseAdmin
-            .from("payment_attempts")
-            .update({
-              status: "refunded",
-            })
-            .eq(
-              "razorpay_order_id",
-              razorpayOrderId
-            )
-            .eq(
-              "status",
-              "refund_pending"
-            );
-
-          if (refundedUpdateError) {
-            console.error(
-              "REFUNDED STATUS UPDATE ERROR:",
-              refundedUpdateError
-            );
-
-            /*
-             * Razorpay refund already happened.
-             * NEVER issue another refund.
-             */
-            return NextResponse.json(
-              {
-                error:
-                  "Payment was refunded, but we could not update the payment record. Please contact support.",
-                paymentVerified: true,
-                refunded: true,
-                razorpayOrderId,
-              },
-              { status: 500 }
-            );
-          }
-
+        if (
+          result.status === "processed" ||
+          result.status === "already_refunded"
+        ) {
           return NextResponse.json(
             {
               success: false,
@@ -828,41 +669,43 @@ export async function POST(req: NextRequest) {
               error:
                 "Payment was received, but the item became unavailable. Your payment has been refunded.",
               razorpayOrderId,
-              razorpayPaymentId:
-                trustedPaymentId,
+              razorpayPaymentId: trustedPaymentId,
             },
             { status: 409 }
           );
-        } catch (refundError) {
-          console.error(
-            "RAZORPAY REFUND ERROR:",
-            refundError
-          );
+        }
 
-          /*
-           * Keep refund_pending so a later recovery
-           * attempt can safely retry the refund.
-           */
+        if (result.status === "processing") {
           return NextResponse.json(
             {
-              error:
-                "Payment was successful, but the item became unavailable and the refund could not be completed automatically. Please contact support.",
-              paymentVerified: true,
+              success: false,
+              verified: true,
               refundPending: true,
+              error: "Refund is already being processed.",
               razorpayOrderId,
             },
-            { status: 500 }
+            { status: 409 }
           );
         }
+
+        return NextResponse.json(
+          {
+            error:
+              result.status === "pending"
+                ? "Refund is still being processed by Razorpay. Please check again later."
+                : result.status === "unknown"
+                  ? "Your refund requires verification. Please contact support."
+                  : "Payment was successful, but the refund could not be completed automatically. Please contact support.",
+            paymentVerified: true,
+            refundPending: true,
+            razorpayOrderId,
+          },
+          { status: 500 }
+        );
       }
 
       /*
-       * Any other database error is NOT automatically
-       * refunded.
-       *
-       * The payment remains "paid" so it can be
-       * recovered/retried instead of accidentally
-       * refunding a valid payment.
+       * Other database errors are not automatically refunded.
        */
       return NextResponse.json(
         {
@@ -876,7 +719,7 @@ export async function POST(req: NextRequest) {
     }
 
     /*
-     * 15. Get the newly-created order.
+     * 15. Fetch completed order.
      */
     const {
       data: completedOrder,
@@ -886,10 +729,7 @@ export async function POST(req: NextRequest) {
       .select(
         "id, order_number, customer_access_token"
       )
-      .eq(
-        "razorpay_order_id",
-        razorpayOrderId
-      )
+      .eq("razorpay_order_id", razorpayOrderId)
       .maybeSingle();
 
     if (orderFetchError) {
@@ -922,34 +762,28 @@ export async function POST(req: NextRequest) {
         { status: 500 }
       );
     }
+
     await sendOrderConfirmationEmail(completedOrder.id);
+
     /*
-     * 16. Everything completed successfully.
+     * 16. Success response.
      */
     return NextResponse.json({
       success: true,
       verified: true,
       completed: true,
-
       alreadyCompleted:
-        completionResult?.already_completed ??
-        false,
-
+        completionResult?.already_completed ?? false,
       razorpayOrderId,
-
       razorpayPaymentId:
         paymentAttempt.razorpay_payment_id ||
         razorpayPaymentId,
-
       orderId: completedOrder.id,
-
-      orderNumber:
-        completedOrder.order_number,
-
+      orderNumber: completedOrder.order_number,
       customerAccessToken:
         completedOrder.customer_access_token,
     });
-  } catch (error: any) {
+  } catch (error) {
     console.error(
       "PAYMENT VERIFICATION ERROR:",
       error
@@ -958,8 +792,9 @@ export async function POST(req: NextRequest) {
     return NextResponse.json(
       {
         error:
-          error?.message ||
-          "Unable to verify payment. Please try again.",
+          error instanceof Error
+            ? error.message
+            : "Unable to verify payment. Please try again.",
       },
       { status: 500 }
     );
