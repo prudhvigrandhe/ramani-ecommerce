@@ -28,6 +28,7 @@ function formatPrice(value: number) {
 
 async function markEmailFailed(
   orderId: number,
+  attempt: number,
   errorMessage: string
 ) {
   const { error } = await supabaseAdmin
@@ -37,7 +38,8 @@ async function markEmailFailed(
       confirmation_email_error: errorMessage.slice(0, 1000),
     })
     .eq("id", orderId)
-    .eq("confirmation_email_status", "sending");
+    .eq("confirmation_email_status", "sending")
+    .eq("confirmation_email_attempts", attempt);
 
   if (error) {
     console.error("FAILED TO RECORD EMAIL FAILURE:", error);
@@ -46,6 +48,7 @@ async function markEmailFailed(
 
 export async function sendOrderConfirmationEmail(orderId: number) {
   let emailClaimed = false;
+  let claimedAttempt: number | null = null;
 
   try {
     if (!process.env.RESEND_API_KEY) {
@@ -107,22 +110,28 @@ export async function sendOrderConfirmationEmail(orderId: number) {
     }
 
     // Atomically claim the email before sending.
-    const { data: claimedAttempt, error: claimError } =
-      await supabaseAdmin.rpc(
-        "claim_order_confirmation_email",
-        { p_order_id: orderId }
-      );
+    const {
+      data: claimedAttemptResult,
+      error: claimError,
+    } = await supabaseAdmin.rpc(
+      "claim_order_confirmation_email",
+      { p_order_id: orderId }
+    );
 
     if (claimError) {
       console.error("EMAIL CLAIM ERROR:", claimError);
       return;
     }
 
-    if (claimedAttempt === null || claimedAttempt === undefined) {
+    if (
+      claimedAttemptResult === null ||
+      claimedAttemptResult === undefined
+    ) {
       console.log("Email already claimed or sent:", orderId);
       return;
     }
 
+    claimedAttempt = Number(claimedAttemptResult);
     emailClaimed = true;
 
     const customerName = escapeHtml(order.customer_name);
@@ -254,6 +263,7 @@ export async function sendOrderConfirmationEmail(orderId: number) {
 
       await markEmailFailed(
         orderId,
+        claimedAttempt,
         error?.message ?? "Resend did not return an email ID"
       );
 
@@ -262,18 +272,22 @@ export async function sendOrderConfirmationEmail(orderId: number) {
     }
 
     // Record successful email sending.
-    const { error: updateError } = await supabaseAdmin
-      .from("orders")
-      .update({
-        confirmation_email_sent_at: new Date().toISOString(),
-        confirmation_email_status: "sent",
-        confirmation_email_resend_id: data.id,
-        confirmation_email_error: null,
-      })
-      .eq("id", orderId)
-      .eq("confirmation_email_status", "sending");
+    const { data: updatedOrder, error: updateError } =
+      await supabaseAdmin
+        .from("orders")
+        .update({
+          confirmation_email_sent_at: new Date().toISOString(),
+          confirmation_email_status: "sent",
+          confirmation_email_resend_id: data.id,
+          confirmation_email_error: null,
+        })
+        .eq("id", orderId)
+        .eq("confirmation_email_status", "sending")
+        .eq("confirmation_email_attempts", claimedAttempt)
+        .select("id")
+        .maybeSingle();
 
-    if (updateError) {
+    if (updateError || !updatedOrder) {
       console.error(
         "EMAIL SENT BUT DATABASE UPDATE FAILED:",
         updateError
@@ -286,13 +300,13 @@ export async function sendOrderConfirmationEmail(orderId: number) {
   } catch (error) {
     console.error("ORDER CONFIRMATION EMAIL ERROR:", error);
 
-    if (emailClaimed) {
+    if (emailClaimed && claimedAttempt !== null) {
       const message =
         error instanceof Error
           ? error.message
           : "Unexpected email sending error";
 
-      await markEmailFailed(orderId, message);
+      await markEmailFailed(orderId, claimedAttempt, message);
     }
   }
 }

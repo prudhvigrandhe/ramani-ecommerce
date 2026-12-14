@@ -94,7 +94,8 @@ export async function POST(req: NextRequest) {
       success: true,
       cancelled: result.cancelled,
       refunded: result.refunded,
-      alreadyRefunded: result.alreadyRefunded,
+      alreadyRefunded: result.alreadyRefunded ?? false,
+      refundPending: result.refundPending ?? false,
     });
   } catch (error) {
     console.error(

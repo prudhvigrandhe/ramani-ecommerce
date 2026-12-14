@@ -115,8 +115,8 @@ export async function getOrCreateRefundOperation(
     operation.amount === amount &&
     operation.currency === "INR" &&
     operation.reason === reason &&
-    JSON.stringify(operation.request_payload) ===
-      JSON.stringify(requestPayload);
+    operation.request_payload?.amount === amount &&
+operation.request_payload?.notes?.reason === reason;
 
   if (!samePayload) {
     console.error("REFUND OPERATION PAYLOAD MISMATCH:", {

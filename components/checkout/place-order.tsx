@@ -214,17 +214,42 @@ export default function PlaceOrder() {
 
             const verifyData = await verifyResponse.json();
 
-            if (!verifyResponse.ok) {
-              console.error(
-                "ORDER COMPLETION FAILED:",
-                verifyData
-              );
+            
+if (!verifyResponse.ok) {
+  // Stock unavailable and refund successfully completed
+  if (verifyData.refunded) {
+    toast.error(
+      verifyData.error ||
+        "Payment was received, but the item became unavailable. Your payment has been refunded."
+    );
 
-              throw new Error(
-                verifyData.error ||
-                  "Payment was successful, but we could not complete your order."
-              );
-            }
+    setLoading(false);
+    return;
+  }
+
+  // Refund is still being processed
+  if (verifyData.refundPending) {
+    toast.info(
+      verifyData.error ||
+        "Payment was received, but your refund is still being processed. Please check again shortly."
+    );
+
+    setLoading(false);
+    return;
+  }
+
+  // Genuine verification or server error
+  console.error("PAYMENT VERIFICATION FAILED:", {
+    status: verifyResponse.status,
+    response: verifyData,
+  });
+
+  throw new Error(
+    verifyData.error ||
+      "Payment was successful, but we could not complete your order."
+  );
+}
+
 
             if (
               !verifyData.success ||
@@ -292,16 +317,18 @@ export default function PlaceOrder() {
       razorpayCheckout.on(
         "payment.failed",
         function (response: any) {
-          console.error(
-            "RAZORPAY PAYMENT FAILED:",
-            response
-          );
-
-          setLoading(false);
-
+          console.error("RAZORPAY PAYMENT FAILED:", {
+            code: response?.error?.code,
+            description: response?.error?.description,
+            source: response?.error?.source,
+            step: response?.error?.step,
+            reason: response?.error?.reason,
+            metadata: response?.error?.metadata,
+          });
+      
           toast.error(
             response?.error?.description ||
-              "Payment failed. Please try again."
+              "This payment attempt failed. You can retry payment."
           );
         }
       );

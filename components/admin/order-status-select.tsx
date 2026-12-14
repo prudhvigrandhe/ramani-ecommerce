@@ -1,6 +1,7 @@
+
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { updateOrderStatus } from "@/app/admin/orders/actions";
 
@@ -27,18 +28,24 @@ export default function OrderStatusSelect({
   const availableStatuses =
     allowedTransitions[currentStatus] ?? [];
 
-  const [status, setStatus] = useState(
-    availableStatuses[0] ?? currentStatus
-  );
-
+  const [status, setStatus] = useState(currentStatus);
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
+
+  // Sync dropdown whenever the saved order status changes
+  useEffect(() => {
+    setStatus(currentStatus);
+  }, [currentStatus]);
 
   const canUpdate = availableStatuses.length > 0;
   const isCancelling = status === "Cancelled";
 
   async function handleSave() {
-    if (!canUpdate || status === currentStatus) {
+    if (
+      !canUpdate ||
+      status === currentStatus ||
+      !availableStatuses.includes(status)
+    ) {
       return;
     }
 
@@ -50,9 +57,7 @@ export default function OrderStatusSelect({
           "Continue?"
       );
 
-      if (!confirmed) {
-        return;
-      }
+      if (!confirmed) return;
     }
 
     try {
@@ -61,23 +66,15 @@ export default function OrderStatusSelect({
 
       await updateOrderStatus(orderId, status);
 
-      if (isCancelling) {
-        setMessage(
-          "✅ Order cancelled. Refund processed successfully."
-        );
-      } else {
-        setMessage(
-          "✅ Order status updated successfully!"
-        );
-      }
+      setMessage(
+        isCancelling
+          ? "✅ Order cancelled. Refund processed successfully."
+          : "✅ Order status updated successfully!"
+      );
 
       router.refresh();
-
-      setTimeout(() => {
-        setMessage("");
-      }, 4000);
     } catch (error) {
-      console.error(error);
+      console.error("ORDER STATUS UPDATE FAILED:", error);
 
       setMessage(
         error instanceof Error
@@ -104,17 +101,16 @@ export default function OrderStatusSelect({
           <div className="flex flex-col gap-4 sm:flex-row">
             <select
               value={status}
-              onChange={(e) =>
-                setStatus(e.target.value)
-              }
+              onChange={(e) => setStatus(e.target.value)}
               disabled={loading}
               className="rounded-lg border px-4 py-2 focus:border-[#5B214B] focus:outline-none disabled:cursor-not-allowed disabled:bg-gray-100"
             >
+              <option value={currentStatus}>
+                {currentStatus} (Current)
+              </option>
+
               {availableStatuses.map((item) => (
-                <option
-                  key={item}
-                  value={item}
-                >
+                <option key={item} value={item}>
                   {item}
                 </option>
               ))}
@@ -122,7 +118,9 @@ export default function OrderStatusSelect({
 
             <button
               onClick={handleSave}
-              disabled={loading}
+              disabled={
+                loading || status === currentStatus
+              }
               className={`rounded-lg px-6 py-2 font-semibold text-white transition disabled:cursor-not-allowed disabled:opacity-50 ${
                 isCancelling
                   ? "bg-red-600 hover:bg-red-700"

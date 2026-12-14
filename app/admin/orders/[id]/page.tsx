@@ -2,6 +2,7 @@
 import { notFound } from "next/navigation";
 import { getOrder } from "@/lib/orders/get-order";
 import OrderStatusSelect from "@/components/admin/order-status-select";
+import RetryRefundButton from "@/components/admin/retry-refund-button";
 
 type Props = {
   params: Promise<{
@@ -42,6 +43,7 @@ export default async function OrderDetailsPage({
       </h1>
 
       <div className="mt-8 grid gap-8 lg:grid-cols-2">
+        {/* Customer Details */}
         <div className="rounded-xl border p-6">
           <h2 className="mb-4 text-xl font-bold">
             Customer Details
@@ -52,6 +54,7 @@ export default async function OrderDetailsPage({
           <p><strong>Email:</strong> {order.email || "-"}</p>
         </div>
 
+        {/* Shipping Address */}
         <div className="rounded-xl border p-6">
           <h2 className="mb-4 text-xl font-bold">
             Shipping Address
@@ -68,6 +71,7 @@ export default async function OrderDetailsPage({
         </div>
       </div>
 
+      {/* Ordered Products */}
       <div className="mt-10 rounded-xl border p-6">
         <h2 className="mb-6 text-2xl font-bold">
           Ordered Products
@@ -103,6 +107,7 @@ export default async function OrderDetailsPage({
         </div>
       </div>
 
+      {/* Payment Summary */}
       <div className="mt-10 rounded-xl border p-6">
         <h2 className="mb-6 text-2xl font-bold">
           Payment Summary
@@ -118,6 +123,23 @@ export default async function OrderDetailsPage({
           Total: ₹{order.total}
         </p>
       </div>
+
+      {/* Refund Retry */}
+      {order.order_status === "Cancelled" &&
+        order.payment_status === "Refund Pending" && (
+          <div className="mt-10 rounded-xl border border-amber-200 bg-amber-50 p-6">
+            <h2 className="text-xl font-bold text-amber-800">
+              Refund Pending
+            </h2>
+
+            <p className="mt-2 text-sm text-amber-700">
+              The customer payment has not yet been confirmed as refunded.
+              You can retry the existing refund operation below.
+            </p>
+
+            <RetryRefundButton orderId={order.id} />
+          </div>
+        )}
 
       {/* Email Confirmation */}
       <div className="mt-10 rounded-xl border p-6">
@@ -188,6 +210,7 @@ export default async function OrderDetailsPage({
         </div>
       </div>
 
+      {/* Order Status */}
       <div className="mt-10">
         <OrderStatusSelect
           orderId={order.id}

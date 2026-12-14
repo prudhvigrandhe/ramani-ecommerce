@@ -70,7 +70,8 @@ export default function OrdersPage() {
           validTokens.map(async (token) => {
             try {
               const response = await fetch(
-                `/api/orders/lookup?token=${encodeURIComponent(token)}`
+                `/api/orders/lookup?token=${encodeURIComponent(token)}`,
+                { cache: "no-store" }
               );
 
               if (!response.ok) {
