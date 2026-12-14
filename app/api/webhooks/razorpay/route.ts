@@ -164,8 +164,8 @@ async function processPendingPaymentRefund(
 async function handleCapturedPayment(
   payload: any
 ): Promise<void> {
-  const paymentEntity = payload?.payment?.entity;
-  const orderEntity = payload?.order?.entity;
+    const paymentEntity = payload?.payload?.payment?.entity;
+    const orderEntity = payload?.payload?.order?.entity;
 
   const paymentId = paymentEntity?.id;
   const eventOrderId =
@@ -385,7 +385,7 @@ async function handleCapturedPayment(
 }
 
 async function handleFailedPayment(payload: any): Promise<void> {
-  const payment = payload?.payment?.entity;
+    const payment = payload?.payload?.payment?.entity;
   const orderId = payment?.order_id;
 
   if (typeof orderId !== "string" || !orderId) {
@@ -408,7 +408,7 @@ async function handleFailedPayment(payload: any): Promise<void> {
 }
 
 async function handleRefundProcessed(payload: any): Promise<void> {
-  const refund = payload?.refund?.entity;
+    const refund = payload?.payload?.refund?.entity;
 
   const refundId = refund?.id;
   const paymentId = refund?.payment_id;
