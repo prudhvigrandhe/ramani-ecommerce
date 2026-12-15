@@ -84,15 +84,17 @@ export default async function ProductDetailsPage({
   }
 
   return (
-    <main className="mx-auto max-w-7xl px-4 py-12">
-      <ProductBreadcrumb product={product} />
+    <main className="min-h-screen bg-white">
+      <div className="mx-auto max-w-7xl px-4 py-12">
+        <ProductBreadcrumb product={product} />
 
-      <div className="grid gap-12 lg:grid-cols-2">
-        <ProductGallery product={product} />
-        <ProductInfo product={product} />
+        <div className="grid gap-12 lg:grid-cols-2">
+        <ProductGallery key={product.id} product={product} />
+          <ProductInfo product={product} />
+        </div>
+
+        <RelatedProducts currentProduct={product} />
       </div>
-
-      <RelatedProducts currentProduct={product} />
     </main>
   );
 }

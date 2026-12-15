@@ -5,7 +5,7 @@ import { FaInstagram, FaWhatsapp } from "react-icons/fa";
 
 export default function Footer() {
   return (
-    <footer className="mt-24 border-t bg-[#faf7f9]">
+    <footer className="mt-16 border-t border-[#EAE0DB] bg-[#FBF6F1]">
       <div className="mx-auto max-w-[1600px] px-6 py-16">
         <div className="grid gap-12 md:grid-cols-2 lg:grid-cols-6">
           {/* Brand */}
@@ -15,7 +15,7 @@ export default function Footer() {
             </h2>
 
             <p className="mt-5 max-w-md leading-7 text-gray-600">
-              Discover elegant women's fashion designed for every occasion.
+            Discover elegant women&apos;s fashion designed for every occasion.
               From timeless sarees to stylish kurtas, beautiful dresses and
               everyday essentials, Ramani brings quality, comfort and confidence
               together.

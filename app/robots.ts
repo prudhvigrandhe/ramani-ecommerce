@@ -1,6 +1,7 @@
+
 import type { MetadataRoute } from "next";
 
-const baseUrl = "https://ramani-ecommerce.vercel.app";
+const baseUrl = "https://www.ramaniethnics.in";
 
 export default function robots(): MetadataRoute.Robots {
   return {
@@ -19,7 +20,6 @@ export default function robots(): MetadataRoute.Robots {
         "/test/",
       ],
     },
-
     sitemap: `${baseUrl}/sitemap.xml`,
   };
 }

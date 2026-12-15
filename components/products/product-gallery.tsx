@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useMemo, useState } from "react";
+import { useMemo, useState, useEffect } from "react";
 import Image from "next/image";
 import { Product } from "@/lib/types";
 
@@ -9,9 +9,7 @@ type Props = {
   product: Product;
 };
 
-export default function ProductGallery({
-  product,
-}: Props) {
+export default function ProductGallery({ product }: Props) {
   const allImages = useMemo(() => {
     const list = [
       product.image,
@@ -19,13 +17,15 @@ export default function ProductGallery({
     ];
 
     return [...new Set(list.filter(Boolean))];
-  }, [product]);
+  }, [product.image, product.images]);
 
-  const [selectedImage, setSelectedImage] = useState(
-    allImages[0]
-  );
+  const [selectedImage, setSelectedImage] = useState(allImages[0]);
 
-  // Find the matching thumbnail for each original image.
+  // Reset the selected image when a different product is opened.
+  useEffect(() => {
+    setSelectedImage(allImages[0]);
+  }, [product.id, allImages]);
+
   const getThumbnail = (image: string) => {
     if (image === product.image) {
       return product.imageThumbnail || image;
@@ -34,38 +34,40 @@ export default function ProductGallery({
     const imageIndex = (product.images ?? []).indexOf(image);
 
     if (imageIndex >= 0) {
-      return (
-        product.imagesThumbnail?.[imageIndex] || image
-      );
+      return product.imagesThumbnail?.[imageIndex] || image;
     }
 
     return image;
   };
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       {/* Main Image */}
-      <div className="relative aspect-[4/5] overflow-hidden rounded-3xl border bg-white shadow-sm">
-        <Image
-          key={selectedImage}
-          src={selectedImage}
-          alt={product.name}
-          unoptimized
-          fill
-          priority
-          sizes="(max-width:1024px)100vw,50vw"
-          className="object-contain transition-all duration-300 hover:scale-105"
-        />
+      <div className="relative aspect-[3/4] w-full overflow-hidden rounded-3xl border border-[#EAE0DB] bg-white shadow-sm">
+        {selectedImage && (
+          <Image
+            key={selectedImage}
+            src={selectedImage}
+            alt={product.name}
+            unoptimized
+            fill
+            priority
+            sizes="(max-width: 1024px) 100vw, 50vw"
+            className="object-contain"
+          />
+        )}
       </div>
 
       {/* Thumbnails */}
       {allImages.length > 1 && (
-        <div className="grid grid-cols-4 gap-4">
+        <div className="grid grid-cols-4 gap-3 sm:gap-4">
           {allImages.map((image, index) => (
             <button
               key={image}
               type="button"
               onClick={() => setSelectedImage(image)}
+              aria-label={`View product image ${index + 1}`}
+              aria-pressed={selectedImage === image}
               className={`relative aspect-square overflow-hidden rounded-xl border-2 transition-all duration-200 ${
                 selectedImage === image
                   ? "border-[#5B214B] ring-2 ring-[#5B214B]/20"
