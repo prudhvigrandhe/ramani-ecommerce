@@ -1,3 +1,4 @@
+
 import { NextRequest, NextResponse } from "next/server";
 
 import { razorpay } from "@/lib/razorpay";
@@ -28,9 +29,7 @@ export async function POST(req: NextRequest) {
     const cartItems: CartItemRequest[] = body.cartItems;
     const customer: CustomerDetails = body.customer;
 
-    /*
-     * 1. Basic validation
-     */
+    // 1. Basic validation
     if (!Array.isArray(cartItems) || cartItems.length === 0) {
       return NextResponse.json(
         { error: "Cart is empty" },
@@ -38,88 +37,94 @@ export async function POST(req: NextRequest) {
       );
     }
 
-    if (!customer) {
+    if (!customer || typeof customer !== "object") {
       return NextResponse.json(
         { error: "Customer details are required" },
         { status: 400 }
       );
     }
 
-    /*
- * Validate customer details on the server.
- *
- * Frontend validation is helpful for UX, but it cannot
- * be trusted for API security because requests can be
- * sent directly to this endpoint.
- */
-if (
-    typeof customer.customerName !== "string" ||
-    !customer.customerName.trim()
-  ) {
-    return NextResponse.json(
-      { error: "Customer name is required." },
-      { status: 400 }
-    );
-  }
-  
-  if (
-    typeof customer.phone !== "string" ||
-    !/^[0-9]{10}$/.test(customer.phone)
-  ) {
-    return NextResponse.json(
-      { error: "Please enter a valid 10-digit phone number." },
-      { status: 400 }
-    );
-  }
-  
-  if (
-    typeof customer.addressLine1 !== "string" ||
-    !customer.addressLine1.trim()
-  ) {
-    return NextResponse.json(
-      { error: "Address is required." },
-      { status: 400 }
-    );
-  }
-  
-  if (
-    typeof customer.city !== "string" ||
-    !customer.city.trim()
-  ) {
-    return NextResponse.json(
-      { error: "City is required." },
-      { status: 400 }
-    );
-  }
-  
-  if (
-    typeof customer.state !== "string" ||
-    !customer.state.trim()
-  ) {
-    return NextResponse.json(
-      { error: "State is required." },
-      { status: 400 }
-    );
-  }
-  
-  if (
-    typeof customer.pincode !== "string" ||
-    !/^[0-9]{6}$/.test(customer.pincode)
-  ) {
-    return NextResponse.json(
-      { error: "Please enter a valid 6-digit pincode." },
-      { status: 400 }
-    );
-  }
+    // 2. Validate customer details
+    if (
+      typeof customer.customerName !== "string" ||
+      !customer.customerName.trim()
+    ) {
+      return NextResponse.json(
+        { error: "Customer name is required." },
+        { status: 400 }
+      );
+    }
 
-    /*
-     * 2. Validate every cart item.
-     */
+    if (
+      typeof customer.phone !== "string" ||
+      !/^[0-9]{10}$/.test(customer.phone)
+    ) {
+      return NextResponse.json(
+        { error: "Please enter a valid 10-digit phone number." },
+        { status: 400 }
+      );
+    }
+
+    if (
+      customer.email &&
+      (typeof customer.email !== "string" ||
+        !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(customer.email))
+    ) {
+      return NextResponse.json(
+        { error: "Please enter a valid email address." },
+        { status: 400 }
+      );
+    }
+
+    if (
+      typeof customer.addressLine1 !== "string" ||
+      !customer.addressLine1.trim()
+    ) {
+      return NextResponse.json(
+        { error: "Address is required." },
+        { status: 400 }
+      );
+    }
+
+    if (
+      typeof customer.city !== "string" ||
+      !customer.city.trim()
+    ) {
+      return NextResponse.json(
+        { error: "City is required." },
+        { status: 400 }
+      );
+    }
+
+    if (
+      typeof customer.state !== "string" ||
+      !customer.state.trim()
+    ) {
+      return NextResponse.json(
+        { error: "State is required." },
+        { status: 400 }
+      );
+    }
+
+    if (
+      typeof customer.pincode !== "string" ||
+      !/^[0-9]{6}$/.test(customer.pincode)
+    ) {
+      return NextResponse.json(
+        { error: "Please enter a valid 6-digit pincode." },
+        { status: 400 }
+      );
+    }
+
+    // 3. Validate cart items
     for (const item of cartItems) {
       if (
-        !Number.isInteger(item.id) ||
-        !item.size ||
-        !Number.isInteger(item.quantity) ||
+        !item ||
+        !Number.isSafeInteger(item.id) ||
+        item.id <= 0 ||
+        typeof item.size !== "string" ||
+        !item.size.trim() ||
+        !Number.isSafeInteger(item.quantity) ||
         item.quantity <= 0
       ) {
         return NextResponse.json(
@@ -129,33 +134,22 @@ if (
       }
     }
 
-    /*
-     * 3. Normalize duplicate product + size entries.
-     *
-     * Example:
-     *
-     * Product 123 / M / Qty 1
-     * Product 123 / M / Qty 1
-     *
-     * becomes:
-     *
-     * Product 123 / M / Qty 2
-     *
-     * This prevents duplicate cart entries from bypassing
-     * the size-specific stock check.
-     */
-    const normalizedCartMap = new Map<
-      string,
-      CartItemRequest
-    >();
+    // 4. Normalize duplicate product + size entries
+    const normalizedCartMap = new Map<string, CartItemRequest>();
 
     for (const item of cartItems) {
       const key = `${item.id}::${item.size}`;
-
       const existing = normalizedCartMap.get(key);
 
       if (existing) {
         existing.quantity += item.quantity;
+
+        if (!Number.isSafeInteger(existing.quantity)) {
+          return NextResponse.json(
+            { error: "Invalid cart quantity." },
+            { status: 400 }
+          );
+        }
       } else {
         normalizedCartMap.set(key, {
           id: item.id,
@@ -169,30 +163,12 @@ if (
       normalizedCartMap.values()
     );
 
-    /*
-     * 4. Get UNIQUE product IDs.
-     *
-     * Example:
-     *
-     * XS × 1 -> product 123
-     * L  × 1 -> product 123
-     *
-     * becomes:
-     *
-     * [123]
-     */
+    // 5. Get unique product IDs
     const productIds = [
-      ...new Set(
-        normalizedCartItems.map((item) => item.id)
-      ),
+      ...new Set(normalizedCartItems.map((item) => item.id)),
     ];
 
-    /*
-     * 5. Fetch the actual products from Supabase.
-     *
-     * Prices and stock are always taken from the
-     * database, never trusted from the browser.
-     */
+    // 6. Fetch published products from Supabase
     const { data: products, error: productsError } =
       await supabase
         .from("products")
@@ -200,48 +176,28 @@ if (
           "id, name, price, image, available_sizes, size_stock"
         )
         .in("id", productIds)
-.eq("is_published", true);
+        .eq("is_published", true);
 
     if (productsError) {
-      console.error(
-        "PRODUCT FETCH ERROR:",
-        productsError
-      );
+      console.error("PRODUCT FETCH ERROR:", productsError);
 
       return NextResponse.json(
-        {
-          error: "Unable to verify products",
-        },
+        { error: "Unable to verify products" },
         { status: 500 }
       );
     }
 
-    /*
-     * 6. Make sure every UNIQUE product exists.
-     */
-    if (
-      !products ||
-      products.length !== productIds.length
-    ) {
+    if (!products || products.length !== productIds.length) {
       return NextResponse.json(
-        {
-          error:
-            "One or more products are no longer available.",
-        },
+        { error: "One or more products are no longer available." },
         { status: 400 }
       );
     }
 
     let subtotal = 0;
-
     const verifiedItems = [];
 
-    /*
-     * 7. Validate each normalized cart item independently.
-     *
-     * The same product can still appear multiple times
-     * when different sizes are selected.
-     */
+    // 7. Validate size, stock and database price
     for (const item of normalizedCartItems) {
       const product = products.find(
         (product) => product.id === item.id
@@ -249,96 +205,84 @@ if (
 
       if (!product) {
         return NextResponse.json(
-          {
-            error:
-              "One or more products are no longer available.",
-          },
+          { error: "One or more products are no longer available." },
           { status: 400 }
         );
       }
 
-      /*
-       * Check whether this size actually exists
-       * for the product.
-       */
-      const availableSizes =
-        product.available_sizes || [];
+      const availableSizes = product.available_sizes || [];
 
       if (!availableSizes.includes(item.size)) {
         return NextResponse.json(
           {
             error: "SIZE_NOT_AVAILABLE",
-            items: [
-              {
-                id: product.id,
-                size: item.size,
-                name: product.name,
-              },
-            ],
+            items: [{
+              id: product.id,
+              size: item.size,
+              name: product.name,
+            }],
           },
           { status: 400 }
         );
       }
 
-      /*
-       * Get current stock for this particular size.
-       */
       const sizeStock = product.size_stock || {};
+      const availableStock = Number(sizeStock[item.size] ?? 0);
 
-      const availableStock = Number(
-        sizeStock[item.size] ?? 0
-      );
-
-      /*
-       * Size has no stock.
-       */
-      if (availableStock <= 0) {
+      if (!Number.isSafeInteger(availableStock) || availableStock <= 0) {
         return NextResponse.json(
           {
             error: "OUT_OF_STOCK",
-            items: [
-              {
-                id: product.id,
-                size: item.size,
-                name: product.name,
-                availableStock: 0,
-              },
-            ],
+            items: [{
+              id: product.id,
+              size: item.size,
+              name: product.name,
+              availableStock: 0,
+            }],
           },
           { status: 400 }
         );
       }
 
-      /*
-       * Requested quantity is greater than stock.
-       */
       if (item.quantity > availableStock) {
         return NextResponse.json(
           {
             error: "INSUFFICIENT_STOCK",
-            items: [
-              {
-                id: product.id,
-                size: item.size,
-                name: product.name,
-                requestedQuantity: item.quantity,
-                availableStock,
-              },
-            ],
+            items: [{
+              id: product.id,
+              size: item.size,
+              name: product.name,
+              requestedQuantity: item.quantity,
+              availableStock,
+            }],
           },
           { status: 400 }
         );
       }
 
-      /*
-       * IMPORTANT:
-       *
-       * Price comes from Supabase.
-       * We never trust the cart price.
-       */
       const price = Number(product.price);
 
+      if (
+        !Number.isFinite(price) ||
+        price <= 0 ||
+        !Number.isSafeInteger(Math.round(price * 100))
+      ) {
+        console.error("INVALID PRODUCT PRICE:", product.id);
+
+        return NextResponse.json(
+          { error: "Invalid product price." },
+          { status: 400 }
+        );
+      }
+
       subtotal += price * item.quantity;
+
+      if (!Number.isFinite(subtotal)) {
+        return NextResponse.json(
+          { error: "Invalid order amount." },
+          { status: 400 }
+        );
+      }
 
       verifiedItems.push({
         id: product.id,
@@ -350,132 +294,88 @@ if (
       });
     }
 
-    /*
- * 8. Calculate final order amount.
- */
-const shipping = subtotal < 1999 ? 100 : 0;
-const tax = 0;
-const total = subtotal + shipping + tax;
+    // 8. Calculate final amount
+    const shipping = subtotal < 1999 ? 100 : 0;
+    const tax = 0;
+    const total = subtotal + shipping + tax;
+    const amountInPaise = Math.round(total * 100);
 
-    if (total <= 0) {
+    if (
+      !Number.isFinite(total) ||
+      total <= 0 ||
+      !Number.isSafeInteger(amountInPaise) ||
+      amountInPaise <= 0
+    ) {
       return NextResponse.json(
-        {
-          error: "Invalid order amount",
-        },
+        { error: "Invalid order amount." },
         { status: 400 }
       );
     }
 
-    /*
-     * Razorpay expects amount in paise.
-     */
-    const amountInPaise = Math.round(total * 100);
+    // 9. Create Razorpay order
+    const razorpayOrder = await razorpay.orders.create({
+      amount: amountInPaise,
+      currency: "INR",
+      receipt: `ramani_${Date.now()}`,
+      notes: {
+        item_count: String(verifiedItems.length),
+      },
+    });
 
-    /*
-     * 9. Create Razorpay order.
-     */
-    const razorpayOrder =
-      await razorpay.orders.create({
+    // 10. Save payment attempt
+    const { error: attemptError } = await supabaseAdmin
+      .from("payment_attempts")
+      .insert({
+        razorpay_order_id: razorpayOrder.id,
         amount: amountInPaise,
         currency: "INR",
-        receipt: `ramani_${Date.now()}`,
-        notes: {
-          item_count: String(
-            verifiedItems.length
-          ),
+        customer: {
+          customerName: customer.customerName.trim(),
+          phone: customer.phone,
+          email: customer.email?.trim() || "",
+          addressLine1: customer.addressLine1.trim(),
+          addressLine2: customer.addressLine2?.trim() || "",
+          city: customer.city.trim(),
+          state: customer.state.trim(),
+          pincode: customer.pincode,
         },
+        items: verifiedItems,
+        status: "created",
       });
 
-    /*
-     * 10. Save payment attempt.
-     */
-    const { error: attemptError } =
-      await supabaseAdmin
-        .from("payment_attempts")
-        .insert({
-          razorpay_order_id: razorpayOrder.id,
-
-          amount: amountInPaise,
-
-          currency: "INR",
-
-          customer: {
-            customerName:
-              customer.customerName,
-
-            phone: customer.phone,
-
-            email: customer.email || "",
-
-            addressLine1:
-              customer.addressLine1,
-
-            addressLine2:
-              customer.addressLine2 || "",
-
-            city: customer.city,
-
-            state: customer.state,
-
-            pincode: customer.pincode,
-          },
-
-          items: verifiedItems,
-
-          status: "created",
-        });
-
     if (attemptError) {
-      console.error(
-        "PAYMENT ATTEMPT INSERT ERROR:",
-        attemptError
-      );
+      console.error("PAYMENT ATTEMPT INSERT ERROR:", {
+        razorpayOrderId: razorpayOrder.id,
+        error: attemptError,
+      });
 
+      // Razorpay orders cannot be deleted.
+      // Do not return an unusable order to the customer.
       return NextResponse.json(
         {
-          error:
-            "Unable to initialize payment",
+          error: "Unable to initialize payment. Please try again.",
         },
         { status: 500 }
       );
     }
 
-    /*
-     * 11. Return Razorpay information to frontend.
-     */
+    // 11. Return Razorpay information to frontend
     return NextResponse.json({
       success: true,
-
-      razorpayOrderId:
-        razorpayOrder.id,
-
+      razorpayOrderId: razorpayOrder.id,
       amount: amountInPaise,
-
       currency: "INR",
-
-      key:
-        process.env
-          .NEXT_PUBLIC_RAZORPAY_KEY_ID,
-
+      key: process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID,
       subtotal,
-
       shipping,
-
       tax,
-
       total,
     });
   } catch (error) {
-    console.error(
-      "RAZORPAY CREATE ORDER ERROR:",
-      error
-    );
+    console.error("RAZORPAY CREATE ORDER ERROR:", error);
 
     return NextResponse.json(
-      {
-        error:
-          "Unable to create payment order",
-      },
+      { error: "Unable to create payment order" },
       { status: 500 }
     );
   }
