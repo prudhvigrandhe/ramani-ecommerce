@@ -407,128 +407,312 @@ async function handleFailedPayment(payload: any): Promise<void> {
   }
 }
 
-async function handleRefundProcessed(payload: any): Promise<void> {
+
+async function handleRefundCreated(payload: any): Promise<void> {
     const refund = payload?.payload?.refund?.entity;
-
-  const refundId = refund?.id;
-  const paymentId = refund?.payment_id;
-
-  if (
-    typeof refundId !== "string" ||
-    typeof paymentId !== "string" ||
-    refund?.status !== "processed"
-  ) {
-    throw new Error("Invalid processed refund webhook payload.");
-  }
-
-  // Find the existing refund operation. Never create a new one here.
-  const { data: operation, error: lookupError } =
-    await supabaseAdmin
-      .from("refund_operations")
-      .select("*")
-      .eq("razorpay_refund_id", refundId)
-      .maybeSingle();
-
-  if (lookupError || !operation) {
-    console.error("REFUND WEBHOOK OPERATION LOOKUP ERROR:", lookupError);
-    throw new Error("Matching refund operation not found.");
-  }
-
-  if (operation.razorpay_payment_id !== paymentId) {
-    throw new Error("Refund payment ID does not match.");
-  }
-
-  if (Number(refund.amount) !== Number(operation.amount)) {
-    throw new Error("Refund amount does not match.");
-  }
-
-  // Already processed: acknowledge duplicate delivery safely.
-  if (operation.status === "processed") {
-    return;
-  }
-
-  if (!["pending", "processing", "unknown"].includes(operation.status)) {
-    throw new Error(
-      `Unexpected refund operation status: ${operation.status}`
-    );
-  }
-
-  const { data: updated, error: updateError } =
-    await supabaseAdmin
-      .from("refund_operations")
-      .update({
-        status: "processed",
-        razorpay_status: "processed",
-        last_error: null,
-        completed_at: new Date().toISOString(),
-        processing_token: null,
-        processing_started_at: null,
-        updated_at: new Date().toISOString(),
-      })
-      .eq("id", operation.id)
-      .eq("razorpay_refund_id", refundId)
-      .in("status", ["pending", "processing", "unknown"])
-      .select("id")
-      .maybeSingle();
-
-  if (updateError) {
-    console.error("REFUND OPERATION UPDATE ERROR:", updateError);
-    throw new Error("Unable to update processed refund operation.");
-  }
-
-  if (!updated) {
-    // Another webhook delivery may have completed the update.
-    const { data: latest, error: latestError } =
+  
+    const refundId = refund?.id;
+    const paymentId = refund?.payment_id;
+  
+    if (
+      typeof refundId !== "string" ||
+      typeof paymentId !== "string" ||
+      !Number.isSafeInteger(Number(refund.amount)) ||
+      Number(refund.amount) <= 0
+    ) {
+      throw new Error("Invalid created refund webhook payload.");
+    }
+  
+    const { data: operation, error: lookupError } =
       await supabaseAdmin
         .from("refund_operations")
-        .select("status")
-        .eq("id", operation.id)
+        .select("*")
+        .eq("razorpay_refund_id", refundId)
         .maybeSingle();
-
-    if (latestError || latest?.status !== "processed") {
-      throw new Error("Unable to confirm processed refund operation.");
+  
+    if (lookupError || !operation) {
+      console.error("CREATED REFUND OPERATION LOOKUP ERROR:", lookupError);
+      throw new Error("Matching refund operation not found.");
+    }
+  
+    if (operation.razorpay_payment_id !== paymentId) {
+      throw new Error("Refund payment ID does not match.");
+    }
+  
+    if (Number(refund.amount) !== Number(operation.amount)) {
+      throw new Error("Refund amount does not match.");
+    }
+  
+    // A delayed created event must never downgrade a completed or failed refund.
+    if (["processed", "failed"].includes(operation.status)) {
+      return;
+    }
+  
+    const { data: updated, error: updateError } =
+      await supabaseAdmin
+        .from("refund_operations")
+        .update({
+          status: "pending",
+          razorpay_status: refund.status ?? "pending",
+          last_error: null,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", operation.id)
+        .eq("razorpay_refund_id", refundId)
+        .in("status", ["created", "unknown", "processing", "pending"])
+        .select("id")
+        .maybeSingle();
+  
+    if (updateError) {
+      console.error("CREATED REFUND UPDATE ERROR:", updateError);
+      throw new Error("Unable to update created refund.");
+    }
+  
+    if (!updated) {
+      const { data: latest, error: latestError } =
+        await supabaseAdmin
+          .from("refund_operations")
+          .select("status")
+          .eq("id", operation.id)
+          .maybeSingle();
+  
+      if (
+        latestError ||
+        !["pending", "processed", "failed"].includes(latest?.status)
+      ) {
+        throw new Error("Unable to confirm created refund status.");
+      }
     }
   }
 
-  if (operation.source_type === "order_cancellation") {
-    const orderId = Number(operation.source_id);
-
-    if (!Number.isInteger(orderId) || orderId <= 0) {
-      throw new Error("Invalid cancellation order ID in refund operation.");
+  async function handleRefundFailed(payload: any): Promise<void> {
+    const refund = payload?.payload?.refund?.entity;
+  
+    const refundId = refund?.id;
+    const paymentId = refund?.payment_id;
+  
+    if (
+      typeof refundId !== "string" ||
+      typeof paymentId !== "string"
+    ) {
+      throw new Error("Invalid failed refund webhook payload.");
     }
+  
+    const { data: operation, error: lookupError } =
+      await supabaseAdmin
+        .from("refund_operations")
+        .select("*")
+        .eq("razorpay_refund_id", refundId)
+        .maybeSingle();
+  
+    if (lookupError || !operation) {
+      console.error("FAILED REFUND OPERATION LOOKUP ERROR:", lookupError);
+      throw new Error("Matching refund operation not found.");
+    }
+  
+    if (operation.razorpay_payment_id !== paymentId) {
+      throw new Error("Refund payment ID does not match.");
+    }
+  
+    if (
+      refund.amount != null &&
+      Number(refund.amount) !== Number(operation.amount)
+    ) {
+      throw new Error("Refund amount does not match.");
+    }
+  
+    // Never downgrade a completed refund.
+    if (operation.status === "processed") {
+      return;
+    }
+  
+    if (operation.status === "failed") {
+      return;
+    }
+  
+    const { data: updated, error: updateError } =
+      await supabaseAdmin
+        .from("refund_operations")
+        .update({
+          status: "failed",
+          razorpay_status: "failed",
+          last_error:
+            refund.error_description ??
+            refund.error_reason ??
+            "Razorpay reported that the refund failed.",
+          processing_token: null,
+          processing_started_at: null,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", operation.id)
+        .eq("razorpay_refund_id", refundId)
+        .in("status", ["created", "unknown", "processing", "pending"])
+        .select("id")
+        .maybeSingle();
+  
+    if (updateError) {
+      console.error("FAILED REFUND UPDATE ERROR:", updateError);
+      throw new Error("Unable to update failed refund.");
+    }
+  
+    if (!updated) {
+      const { data: latest, error: latestError } =
+        await supabaseAdmin
+          .from("refund_operations")
+          .select("status")
+          .eq("id", operation.id)
+          .maybeSingle();
+  
+      if (latestError || !["failed", "processed"].includes(latest?.status)) {
+        throw new Error("Unable to confirm failed refund status.");
+      }
+    }
+  
+    // Keep the order as Refund Pending for manual review.
+    // Do not mark the order as Refunded when Razorpay reports failure.
+  }
+    
 
-    const { error: orderError } = await supabaseAdmin
-      .from("orders")
-      .update({
-        payment_status: "Refunded",
-        refund_status: "refunded",
-        refund_error: null,
-        refund_processing_token: null,
-        refund_processing_until: null,
-      })
-      .eq("id", orderId)
-      .eq("order_status", "Cancelled")
-      .eq("payment_status", "Refund Pending");
-
-    if (orderError) {
-      console.error("REFUNDED ORDER UPDATE ERROR:", orderError);
-      throw new Error("Unable to update refunded order.");
+async function handleRefundProcessed(payload: any): Promise<void> {
+    const refund = payload?.payload?.refund?.entity;
+  
+    const refundId = refund?.id;
+    const paymentId = refund?.payment_id;
+  
+    if (
+      typeof refundId !== "string" ||
+      typeof paymentId !== "string" ||
+      refund?.status !== "processed"
+    ) {
+      throw new Error("Invalid processed refund webhook payload.");
+    }
+  
+    const { data: operation, error: lookupError } =
+      await supabaseAdmin
+        .from("refund_operations")
+        .select("*")
+        .eq("razorpay_refund_id", refundId)
+        .maybeSingle();
+  
+    if (lookupError || !operation) {
+      console.error("REFUND WEBHOOK OPERATION LOOKUP ERROR:", lookupError);
+      throw new Error("Matching refund operation not found.");
+    }
+  
+    if (operation.razorpay_payment_id !== paymentId) {
+      throw new Error("Refund payment ID does not match.");
+    }
+  
+    if (Number(refund.amount) !== Number(operation.amount)) {
+      throw new Error("Refund amount does not match.");
+    }
+  
+    // Never downgrade an already processed refund.
+    if (operation.status !== "processed") {
+      if (!["pending", "processing", "unknown"].includes(operation.status)) {
+        throw new Error(
+          `Unexpected refund operation status: ${operation.status}`
+        );
+      }
+  
+      const { data: updated, error: updateError } =
+        await supabaseAdmin
+          .from("refund_operations")
+          .update({
+            status: "processed",
+            razorpay_status: "processed",
+            last_error: null,
+            completed_at: new Date().toISOString(),
+            processing_token: null,
+            processing_started_at: null,
+            updated_at: new Date().toISOString(),
+          })
+          .eq("id", operation.id)
+          .eq("razorpay_refund_id", refundId)
+          .in("status", ["pending", "processing", "unknown"])
+          .select("id")
+          .maybeSingle();
+  
+      if (updateError) {
+        console.error("REFUND OPERATION UPDATE ERROR:", updateError);
+        throw new Error("Unable to update processed refund operation.");
+      }
+  
+      if (!updated) {
+        const { data: latest, error: latestError } =
+          await supabaseAdmin
+            .from("refund_operations")
+            .select("status")
+            .eq("id", operation.id)
+            .maybeSingle();
+  
+        if (latestError || latest?.status !== "processed") {
+          throw new Error("Unable to confirm processed refund operation.");
+        }
+      }
+    }
+  
+    // Always synchronize the order, even on duplicate webhook deliveries.
+    if (operation.source_type === "order_cancellation") {
+      const orderId = Number(operation.source_id);
+  
+      if (!Number.isInteger(orderId) || orderId <= 0) {
+        throw new Error("Invalid cancellation order ID in refund operation.");
+      }
+  
+      const { data: updatedOrder, error: orderError } =
+        await supabaseAdmin
+          .from("orders")
+          .update({
+            payment_status: "Refunded",
+            refund_status: "refunded",
+            refund_error: null,
+            refund_processing_token: null,
+            refund_processing_until: null,
+          })
+          .eq("id", orderId)
+          .eq("order_status", "Cancelled")
+          .eq("payment_status", "Refund Pending")
+          .select("id")
+          .maybeSingle();
+  
+      if (orderError) {
+        console.error("REFUNDED ORDER UPDATE ERROR:", orderError);
+        throw new Error("Unable to update refunded order.");
+      }
+  
+      if (!updatedOrder) {
+        const { data: currentOrder, error: currentOrderError } =
+          await supabaseAdmin
+            .from("orders")
+            .select("payment_status, order_status")
+            .eq("id", orderId)
+            .maybeSingle();
+  
+        if (
+          currentOrderError ||
+          currentOrder?.payment_status !== "Refunded" ||
+          currentOrder?.order_status !== "Cancelled"
+        ) {
+          throw new Error("Unable to confirm refunded order status.");
+        }
+      }
+    }
+  
+    if (operation.source_type === "stock_unavailable") {
+      const { error: attemptError } = await supabaseAdmin
+        .from("payment_attempts")
+        .update({ status: "refunded" })
+        .eq("razorpay_payment_id", paymentId)
+        .eq("status", "refund_pending");
+  
+      if (attemptError) {
+        console.error("REFUNDED PAYMENT ATTEMPT UPDATE ERROR:", attemptError);
+        throw new Error("Unable to update refunded payment attempt.");
+      }
     }
   }
-
-  if (operation.source_type === "stock_unavailable") {
-    const { error: attemptError } = await supabaseAdmin
-      .from("payment_attempts")
-      .update({ status: "refunded" })
-      .eq("razorpay_payment_id", paymentId)
-      .eq("status", "refund_pending");
-
-    if (attemptError) {
-      console.error("REFUNDED PAYMENT ATTEMPT UPDATE ERROR:", attemptError);
-      throw new Error("Unable to update refunded payment attempt.");
-    }
-  }
-}
+  
 
 export async function POST(req: NextRequest) {
   let eventRowId: number | null = null;
@@ -683,9 +867,17 @@ export async function POST(req: NextRequest) {
         await handleFailedPayment(payload);
         break;
 
-      case "refund.processed":
-        await handleRefundProcessed(payload);
-        break;
+        case "refund.created":
+            await handleRefundCreated(payload);
+            break;
+          
+          case "refund.processed":
+            await handleRefundProcessed(payload);
+            break;
+          
+          case "refund.failed":
+            await handleRefundFailed(payload);
+            break;
 
       default:
         console.log("Ignoring unsupported Razorpay event:", eventType);
