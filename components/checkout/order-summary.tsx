@@ -16,8 +16,7 @@ export default function CheckoutOrderSummary() {
   const displayedItems = hydrated ? totalItems : 0;
   const displayedSubtotal = hydrated ? subtotal : 0;
 
-  const shipping =
-  displayedSubtotal < 1999 ? 100 : 0;
+  const shipping = 0;
 
 const tax = 0;
 

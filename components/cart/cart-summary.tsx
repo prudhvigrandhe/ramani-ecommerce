@@ -1,3 +1,4 @@
+
 "use client";
 
 import Link from "next/link";
@@ -7,7 +8,8 @@ export default function CartSummary() {
   const totalItems = useCartStore((state) => state.totalItems());
   const totalPrice = useCartStore((state) => state.totalPrice());
 
-  const shipping = totalPrice < 1999 ? 100 : 0;
+  // Temporary: Free shipping for refund testing
+  const shipping = 0;
   const total = totalPrice + shipping;
 
   return (
@@ -29,14 +31,7 @@ export default function CartSummary() {
 
         <div className="flex justify-between">
           <span>Shipping</span>
-
-          {shipping === 0 ? (
-            <span className="text-green-600">
-              FREE
-            </span>
-          ) : (
-            <span>₹{shipping}</span>
-          )}
+          <span className="text-green-600">FREE</span>
         </div>
 
         <hr />
