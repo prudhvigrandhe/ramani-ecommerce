@@ -3,12 +3,42 @@ import { notFound } from "next/navigation";
 import { getOrder } from "@/lib/orders/get-order";
 import OrderStatusSelect from "@/components/admin/order-status-select";
 import RetryRefundButton from "@/components/admin/retry-refund-button";
+import CancelOrderItemButton from "@/components/admin/cancel-order-item-button";
 
 type Props = {
   params: Promise<{
     id: string;
   }>;
 };
+
+function getRefundStatusLabel(status: string) {
+  const labels: Record<string, string> = {
+    pending: "Refund Initiated",
+    processing: "Refund Processing",
+    unknown: "Refund Processing",
+    refunded: "Refunded",
+    failed: "Refund Failed",
+    not_required: "No Refund Required",
+  };
+
+  return labels[status] ?? status;
+}
+
+function getRefundStatusStyle(status: string) {
+  if (status === "refunded") {
+    return "bg-green-100 text-green-700";
+  }
+
+  if (status === "failed") {
+    return "bg-red-100 text-red-700";
+  }
+
+  if (status === "not_required") {
+    return "bg-gray-100 text-gray-600";
+  }
+
+  return "bg-amber-100 text-amber-700";
+}
 
 export default async function OrderDetailsPage({
   params,
@@ -78,32 +108,91 @@ export default async function OrderDetailsPage({
         </h2>
 
         <div className="space-y-5">
-          {order.order_items.map((item: any) => (
-            <div
-              key={item.id}
-              className="flex items-center justify-between border-b pb-5"
-            >
-              <div className="flex items-center gap-4">
-                <img
-                  src={item.product_image}
-                  alt={item.product_name}
-                  className="h-24 w-24 rounded-lg object-cover"
-                />
+          
+{order.order_items.map((item: any) => {
+  const cancelledQuantity = Number(
+    item.cancelled_quantity ?? 0
+  );
 
-                <div>
-                  <h3 className="font-semibold">
-                    {item.product_name}
-                  </h3>
-                  <p>Size: {item.size}</p>
-                  <p>Qty: {item.quantity}</p>
-                </div>
-              </div>
+  const remainingQuantity = Math.max(
+    0,
+    Number(item.quantity) - cancelledQuantity
+  );
 
-              <p className="text-lg font-bold">
-                ₹{item.subtotal}
-              </p>
-            </div>
-          ))}
+  return (
+    <div
+      key={item.id}
+      className="flex flex-col gap-4 border-b pb-5 sm:flex-row sm:items-center sm:justify-between"
+    >
+      <div className="flex items-center gap-4">
+        <img
+          src={item.product_image}
+          alt={item.product_name}
+          className="h-24 w-24 rounded-lg object-cover"
+        />
+
+        <div>
+          <h3 className="font-semibold">
+            {item.product_name}
+          </h3>
+
+          <p>Size: {item.size}</p>
+          <p>Ordered: {item.quantity}</p>
+
+          {cancelledQuantity > 0 && (
+            <p className="text-sm text-red-600">
+              Cancelled: {cancelledQuantity}
+            </p>
+          )}
+
+          <p className="text-sm text-gray-600">
+            Remaining: {remainingQuantity}
+          </p>
+          {order.cancellations
+  ?.filter(
+    (cancellation: any) =>
+      cancellation.order_item_id === item.id
+  )
+  .map((cancellation: any) => (
+    <div
+      key={cancellation.id}
+      className="mt-2 text-sm"
+    >
+      <span
+        className={`inline-block rounded-full px-3 py-1 font-medium ${getRefundStatusStyle(
+          cancellation.status
+        )}`}
+      >
+        {getRefundStatusLabel(cancellation.status)}
+      </span>
+
+      {cancellation.status !== "not_required" && (
+        <p className="mt-1 text-gray-600">
+          Refund amount: ₹
+          {`₹${(Number(cancellation.refund_amount) / 100).toLocaleString("en-IN")}`}
+        </p>
+      )}
+    </div>
+  ))}
+
+          {(order.order_status === "Pending" ||
+            order.order_status === "Confirmed") && (
+            <CancelOrderItemButton
+              orderId={order.id}
+              orderItemId={item.id}
+              remainingQuantity={remainingQuantity}
+            />
+          )}
+        </div>
+      </div>
+
+      <p className="text-lg font-bold">
+        ₹{item.subtotal}
+      </p>
+    </div>
+  );
+})}
+
         </div>
       </div>
 

@@ -27,7 +27,8 @@ export async function processRefundOperation(
       !payload ||
       payload.amount !== operation.amount ||
       payload.amount <= 0 ||
-      payload.notes?.reason !== operation.reason
+      payload.notes?.reason !== operation.reason ||
+      payload.notes?.source_type !== operation.source_type
     ) {
       throw new Error("Refund request payload is invalid.");
     }
@@ -40,14 +41,18 @@ export async function processRefundOperation(
       }
     );
 
-    const finalStatus =
-      refund.status === "processed"
-        ? "processed"
-        : refund.status === "pending"
-          ? "pending"
-          : refund.status === "failed"
-            ? "failed"
-            : "unknown";
+    const finalStatus:
+  | "processed"
+  | "pending"
+  | "failed"
+  | "unknown" =
+  refund.status === "processed"
+    ? "processed"
+    : refund.status === "pending"
+      ? "pending"
+      : refund.status === "failed"
+        ? "failed"
+        : "unknown";
 
     const { data, error } = await supabaseAdmin
       .from("refund_operations")
@@ -87,7 +92,6 @@ export async function processRefundOperation(
         ? error.message
         : "Unknown refund error";
 
-    // The same idempotency key and payload will be used on retry.
     const { error: updateError } = await supabaseAdmin
       .from("refund_operations")
       .update({

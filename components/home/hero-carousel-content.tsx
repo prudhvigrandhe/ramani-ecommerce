@@ -2,6 +2,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Image from "next/image";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 import { heroSlides } from "@/lib/data/hero-slides";
@@ -30,7 +31,8 @@ export default function HeroCarouselContent() {
   const slide = heroSlides[current];
 
   return (
-    <>
+    <div className="grid items-center gap-7 lg:grid-cols-2 lg:gap-12">
+      {/* Hero text */}
       <div className="space-y-3 sm:space-y-5 lg:space-y-6">
         <p className="text-xs font-semibold uppercase tracking-[0.25em] text-[#5B214B] sm:text-sm sm:tracking-[0.35em]">
           Ramani Collection
@@ -56,47 +58,65 @@ export default function HeroCarouselContent() {
         </Link>
       </div>
 
-      <div className="absolute left-2 top-1/2 flex -translate-y-1/2 items-center sm:left-5">
-        <button
-          type="button"
-          onClick={previousSlide}
-          aria-label="Previous slide"
-          className="flex h-11 w-11 items-center justify-center rounded-full bg-white shadow-lg transition hover:scale-110"
-        >
-          <ChevronLeft aria-hidden="true" className="h-5 w-5 sm:h-6 sm:w-6" />
-        </button>
-      </div>
-
-      <div className="absolute right-2 top-1/2 flex -translate-y-1/2 items-center sm:right-5">
-        <button
-          type="button"
-          onClick={nextSlide}
-          aria-label="Next slide"
-          className="flex h-11 w-11 items-center justify-center rounded-full bg-white shadow-lg transition hover:scale-110"
-        >
-          <ChevronRight aria-hidden="true" className="h-5 w-5 sm:h-6 sm:w-6" />
-        </button>
-      </div>
-
-      <div className="absolute bottom-3 left-1/2 flex -translate-x-1/2 items-center gap-1 sm:bottom-6 sm:gap-2">
-        {heroSlides.map((item, index) => (
-          <button
-            key={item.id}
-            type="button"
-            onClick={() => setCurrent(index)}
-            aria-label={`Go to slide ${index + 1}: ${item.title}`}
-            aria-current={current === index ? "true" : undefined}
-            className="flex h-11 w-11 items-center justify-center rounded-full"
-          >
-            <span
-              aria-hidden="true"
-              className={`h-2.5 w-2.5 rounded-full transition sm:h-3 sm:w-3 ${
-                current === index ? "bg-[#5B214B]" : "bg-gray-400"
-              }`}
+      {/* Founder image and carousel controls */}
+      <div className="mx-auto flex w-full max-w-md flex-col items-center lg:max-w-none">
+        <div className="relative flex w-full items-center justify-center">
+          <div className="relative aspect-[4/5] w-[82%] max-w-[300px] overflow-hidden rounded-xl sm:max-w-sm lg:max-w-[460px]">
+            <Image
+              src="/images/ramani-founder-hero.png"
+              alt="Ramani founder wearing a purple saree"
+              fill
+              priority
+              fetchPriority="high"
+              sizes="(max-width: 640px) 82vw, (max-width: 1024px) 40vw, 38vw"
+              className="object-contain"
             />
+          </div>
+
+          {/* Previous button */}
+          <button
+            type="button"
+            onClick={previousSlide}
+            aria-label="Previous slide"
+            className="absolute left-0 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-white shadow-lg transition hover:scale-110 sm:h-11 sm:w-11"
+          >
+            <ChevronLeft aria-hidden="true" className="h-5 w-5 sm:h-6 sm:w-6" />
           </button>
-        ))}
+
+          {/* Next button */}
+          <button
+            type="button"
+            onClick={nextSlide}
+            aria-label="Next slide"
+            className="absolute right-0 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-white shadow-lg transition hover:scale-110 sm:h-11 sm:w-11"
+          >
+            <ChevronRight aria-hidden="true" className="h-5 w-5 sm:h-6 sm:w-6" />
+          </button>
+        </div>
+
+        {/* Carousel indicators */}
+        <div className="mt-5 flex items-center justify-center gap-2">
+          {heroSlides.map((item, index) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setCurrent(index)}
+              aria-label={`Go to slide ${index + 1}: ${item.title}`}
+              aria-current={current === index ? "true" : undefined}
+              className="flex h-8 w-8 items-center justify-center rounded-full"
+            >
+              <span
+                aria-hidden="true"
+                className={`h-2.5 w-2.5 rounded-full transition sm:h-3 sm:w-3 ${
+                  current === index
+                    ? "bg-[#5B214B]"
+                    : "bg-gray-400"
+                }`}
+              />
+            </button>
+          ))}
+        </div>
       </div>
-    </>
+    </div>
   );
 }

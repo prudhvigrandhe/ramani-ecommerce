@@ -1,7 +1,9 @@
+
 "use client";
 
 import Link from "next/link";
 import { useEffect, useState } from "react";
+
 import OrderStatusTimeline from "@/components/orders/order-status-timeline";
 import CancelOrderButton from "@/components/orders/cancel-order-button";
 
@@ -12,8 +14,17 @@ type OrderItem = {
   product_image: string;
   price: number;
   quantity: number;
+  cancelled_quantity: number;
   size: string;
   subtotal: number;
+};
+
+type OrderCancellation = {
+  id: string;
+  order_item_id: number;
+  quantity: number;
+  refund_amount: number;
+  status: string;
 };
 
 type Order = {
@@ -37,9 +48,196 @@ type Order = {
   order_number: string;
   items: OrderItem[];
   accessToken: string;
+  cancellations: OrderCancellation[];
 };
 
 const ORDER_TOKENS_KEY = "ramani-order-tokens";
+
+function formatPrice(value: number) {
+  return `₹${Number(value).toLocaleString("en-IN")}`;
+}
+
+function getRefundStatusLabel(status: string) {
+  const labels: Record<string, string> = {
+    pending: "Refund Initiated",
+    processing: "Refund Processing",
+    unknown: "Refund Processing",
+    refunded: "Refunded",
+    failed: "Refund Failed",
+    not_required: "No Refund Required",
+  };
+
+  return labels[status] ?? status;
+}
+
+function getRefundStatusStyle(status: string) {
+  if (status === "refunded") {
+    return "bg-green-100 text-green-700";
+  }
+
+  if (status === "failed") {
+    return "bg-red-100 text-red-700";
+  }
+
+  if (status === "not_required") {
+    return "bg-gray-100 text-gray-600";
+  }
+
+  return "bg-amber-100 text-amber-700";
+}
+
+function ItemCancellationButton({
+  orderId,
+  orderItemId,
+  token,
+  remainingQuantity,
+  onCancelled,
+}: {
+  orderId: number;
+  orderItemId: number;
+  token: string;
+  remainingQuantity: number;
+  onCancelled: () => void;
+}) {
+  const [quantity, setQuantity] = useState(1);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState("");
+  const [message, setMessage] = useState("");
+
+  // Keep the same request ID if the request needs to be retried.
+  const [requestId, setRequestId] = useState<string | null>(null);
+
+  async function handleCancellation() {
+    if (loading || remainingQuantity <= 0) return;
+
+    const confirmed = window.confirm(
+      `Are you sure you want to cancel ${quantity} unit(s) of this item?`
+    );
+
+    if (!confirmed) return;
+
+    setLoading(true);
+    setError("");
+    setMessage("");
+
+    const currentRequestId =
+      requestId ?? crypto.randomUUID();
+
+    setRequestId(currentRequestId);
+
+    try {
+      const response = await fetch("/api/orders/cancel-item", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({
+          orderId,
+          orderItemId,
+          quantity,
+          token,
+          requestId: currentRequestId,
+        }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(
+          data.error || "Unable to cancel this item."
+        );
+      }
+
+      setRequestId(null);
+
+      if (data.refunded) {
+        setMessage(
+          "Item cancelled and refund processed successfully."
+        );
+      } else if (data.refundPending) {
+        setMessage(
+          "Item cancelled. Your refund is being processed."
+        );
+      } else {
+        setMessage("Item cancelled successfully.");
+      }
+
+      // Reload order details and remaining quantities.
+      onCancelled();
+    } catch (err) {
+      setError(
+        err instanceof Error
+          ? err.message
+          : "Unable to cancel this item. Please try again."
+      );
+
+      // Keep requestId so a retry uses the same ID.
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  if (remainingQuantity <= 0) {
+    return (
+      <span className="inline-flex rounded-lg bg-gray-100 px-3 py-2 text-sm font-medium text-gray-500">
+        All units cancelled
+      </span>
+    );
+  }
+
+  return (
+    <div className="mt-4 flex flex-col items-start gap-2">
+      <div className="flex flex-wrap items-center gap-3">
+        <label
+          htmlFor={`cancel-quantity-${orderItemId}`}
+          className="text-sm text-gray-600"
+        >
+          Cancel quantity:
+        </label>
+
+        <select
+          id={`cancel-quantity-${orderItemId}`}
+          value={quantity}
+          onChange={(event) =>
+            setQuantity(Number(event.target.value))
+          }
+          disabled={loading}
+          className="rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm outline-none focus:border-[#5B214B]"
+        >
+          {Array.from(
+            { length: remainingQuantity },
+            (_, index) => index + 1
+          ).map((value) => (
+            <option key={value} value={value}>
+              {value}
+            </option>
+          ))}
+        </select>
+
+        <button
+          type="button"
+          onClick={handleCancellation}
+          disabled={loading}
+          className="rounded-lg border border-red-500 px-4 py-2 text-sm font-semibold text-red-600 transition hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-50"
+        >
+          {loading ? "Cancelling..." : "Cancel Item"}
+        </button>
+      </div>
+
+      {error && (
+        <p className="text-sm text-red-600">
+          {error}
+        </p>
+      )}
+
+      {message && (
+        <p className="text-sm font-medium text-green-700">
+          {message}
+        </p>
+      )}
+    </div>
+  );
+}
 
 export default function OrdersPage() {
   const [orders, setOrders] = useState<Order[]>([]);
@@ -48,7 +246,9 @@ export default function OrdersPage() {
   useEffect(() => {
     async function loadOrders() {
       try {
-        const storedTokens = localStorage.getItem(ORDER_TOKENS_KEY);
+        const storedTokens = localStorage.getItem(
+          ORDER_TOKENS_KEY
+        );
 
         if (!storedTokens) {
           setLoading(false);
@@ -57,26 +257,27 @@ export default function OrdersPage() {
 
         const parsedTokens = JSON.parse(storedTokens);
 
-        if (!Array.isArray(parsedTokens) || parsedTokens.length === 0) {
+        if (
+          !Array.isArray(parsedTokens) ||
+          parsedTokens.length === 0
+        ) {
           setLoading(false);
           return;
         }
 
         const validTokens = parsedTokens.filter(
-          (token): token is string => typeof token === "string"
+          (token): token is string =>
+            typeof token === "string"
         );
 
         const responses = await Promise.all(
           validTokens.map(async (token) => {
             try {
               const response = await fetch(
-                `/api/orders/lookup?token=${encodeURIComponent(token)}`,
-                { cache: "no-store" }
+                `/api/orders/lookup?token=${encodeURIComponent(token)}`
               );
 
-              if (!response.ok) {
-                return null;
-              }
+              if (!response.ok) return null;
 
               const data = await response.json();
 
@@ -87,6 +288,13 @@ export default function OrdersPage() {
               return {
                 ...data.order,
                 accessToken: token,
+                items: (data.order.items ?? []).map(
+                  (item: OrderItem) => ({
+                    ...item,
+                    cancelled_quantity:
+                      Number(item.cancelled_quantity ?? 0),
+                  })
+                ),
               } as Order;
             } catch {
               return null;
@@ -95,7 +303,9 @@ export default function OrdersPage() {
         );
 
         const loadedOrders = responses
-          .filter((order): order is Order => order !== null)
+          .filter(
+            (order): order is Order => order !== null
+          )
           .sort(
             (a, b) =>
               new Date(b.created_at).getTime() -
@@ -211,13 +421,12 @@ export default function OrdersPage() {
                 </h2>
 
                 <p className="mt-1 text-sm text-gray-500">
-                  {new Date(order.created_at).toLocaleString(
-                    "en-IN",
-                    {
-                      dateStyle: "medium",
-                      timeStyle: "short",
-                    }
-                  )}
+                  {new Date(
+                    order.created_at
+                  ).toLocaleString("en-IN", {
+                    dateStyle: "medium",
+                    timeStyle: "short",
+                  })}
                 </p>
               </div>
 
@@ -234,45 +443,110 @@ export default function OrdersPage() {
 
             {/* Products */}
             <div className="divide-y">
-              {order.items.map((item) => (
-                <div
-                  key={item.id}
-                  className="flex gap-4 p-6"
-                >
-                  <div className="h-24 w-20 shrink-0 overflow-hidden rounded-xl bg-gray-100">
-                    <img
-                      src={item.product_image}
-                      alt={item.product_name}
-                      className="h-full w-full object-cover"
-                    />
-                  </div>
+              {order.items.map((item) => {
+                const cancelledQuantity =
+                  Number(item.cancelled_quantity ?? 0);
 
-                  <div className="flex flex-1 flex-col justify-between">
-                    <div>
-                      <h3 className="font-semibold">
-                        {item.product_name}
-                      </h3>
+                const remainingQuantity = Math.max(
+                  0,
+                  item.quantity - cancelledQuantity
+                );
 
-                      <p className="mt-1 text-sm text-gray-500">
-                        Size: {item.size}
-                      </p>
-
-                      <p className="mt-1 text-sm text-gray-500">
-                        Quantity: {item.quantity}
-                      </p>
+                return (
+                  <div
+                    key={item.id}
+                    className="flex flex-col gap-4 p-6 sm:flex-row"
+                  >
+                    <div className="h-24 w-20 shrink-0 overflow-hidden rounded-xl bg-gray-100">
+                      <img
+                        src={item.product_image}
+                        alt={item.product_name}
+                        className="h-full w-full object-cover"
+                      />
                     </div>
 
-                    <p className="mt-3 font-semibold text-[#5B214B]">
-                      ₹{Number(item.subtotal).toLocaleString("en-IN")}
-                    </p>
+                    <div className="flex flex-1 flex-col justify-between">
+                      <div>
+                        <h3 className="font-semibold">
+                          {item.product_name}
+                        </h3>
+
+                        <p className="mt-1 text-sm text-gray-500">
+                          Size: {item.size}
+                        </p>
+
+                        <p className="mt-1 text-sm text-gray-500">
+                          Ordered quantity: {item.quantity}
+                        </p>
+
+                        {cancelledQuantity > 0 && (
+                          <p className="mt-1 text-sm font-medium text-red-600">
+                            Cancelled quantity: {cancelledQuantity}
+                          </p>
+                        )}
+
+<p className="mt-1 text-sm text-gray-600">
+  Remaining quantity: {remainingQuantity}
+</p>
+{order.cancellations
+  ?.filter(
+    (cancellation) =>
+      cancellation.order_item_id === item.id
+  )
+  .map((cancellation) => (
+    <div
+      key={cancellation.id}
+      className="mt-2 text-sm"
+    >
+      <span
+        className={`inline-block rounded-full px-3 py-1 font-medium ${getRefundStatusStyle(
+          cancellation.status
+        )}`}
+      >
+        {getRefundStatusLabel(cancellation.status)}
+      </span>
+
+      {cancellation.status !== "not_required" && (
+        <p className="mt-1 text-gray-500">
+          Refund amount:{" "}
+          {formatPrice(
+            Number(cancellation.refund_amount) / 100
+          )}
+        </p>
+      )}
+    </div>
+  ))}
+                      </div>
+
+                      <p className="mt-3 font-semibold text-[#5B214B]">
+                        {formatPrice(item.subtotal)}
+                      </p>
+
+                      {(order.order_status === "Pending" ||
+                        order.order_status === "Confirmed") && (
+                        <ItemCancellationButton
+                          orderId={order.id}
+                          orderItemId={item.id}
+                          token={order.accessToken}
+                          remainingQuantity={remainingQuantity}
+                          onCancelled={() => {
+                            window.location.reload();
+                          }}
+                        />
+                      )}
+                    </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
 
+            {/* Order Status Timeline */}
             <div className="border-t p-6">
-  <OrderStatusTimeline status={order.order_status} />
-</div>
+              <OrderStatusTimeline
+                status={order.order_status}
+              />
+            </div>
+
             {/* Order Details */}
             <div className="grid gap-8 border-t p-6 md:grid-cols-2">
               <div>
@@ -282,7 +556,6 @@ export default function OrdersPage() {
 
                 <div className="mt-3 text-sm leading-6 text-gray-600">
                   <p>{order.customer_name}</p>
-
                   <p>{order.address_line1}</p>
 
                   {order.address_line2 && (
@@ -316,10 +589,7 @@ export default function OrdersPage() {
                     </span>
 
                     <span>
-                      ₹
-                      {Number(order.subtotal).toLocaleString(
-                        "en-IN"
-                      )}
+                      {formatPrice(order.subtotal)}
                     </span>
                   </div>
 
@@ -331,9 +601,7 @@ export default function OrdersPage() {
                     <span>
                       {Number(order.shipping) === 0
                         ? "FREE"
-                        : `₹${Number(
-                            order.shipping
-                          ).toLocaleString("en-IN")}`}
+                        : formatPrice(order.shipping)}
                     </span>
                   </div>
 
@@ -343,10 +611,7 @@ export default function OrdersPage() {
                     </span>
 
                     <span>
-                      ₹
-                      {Number(order.tax).toLocaleString(
-                        "en-IN"
-                      )}
+                      {formatPrice(order.tax)}
                     </span>
                   </div>
 
@@ -354,28 +619,26 @@ export default function OrdersPage() {
                     <span>Total Paid</span>
 
                     <span className="text-[#5B214B]">
-                      ₹
-                      {Number(order.total).toLocaleString(
-                        "en-IN"
-                      )}
+                      {formatPrice(order.total)}
                     </span>
                   </div>
 
                   <p className="pt-2 text-sm text-gray-500">
-                    Payment Method:{" "}
-                    {order.payment_method}
+                    Payment Method: {order.payment_method}
                   </p>
                 </div>
               </div>
             </div>
+
+            {/* Full Order Cancellation */}
             <CancelOrderButton
-  orderId={order.id}
-  token={order.accessToken}
-  orderStatus={order.order_status}
-  onCancelled={() => {
-    window.location.reload();
-  }}
-/>
+              orderId={order.id}
+              token={order.accessToken}
+              orderStatus={order.order_status}
+              onCancelled={() => {
+                window.location.reload();
+              }}
+            />
           </div>
         ))}
       </div>

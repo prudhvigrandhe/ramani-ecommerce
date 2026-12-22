@@ -1,10 +1,12 @@
 
 import { supabaseAdmin } from "@/lib/supabase-admin";
 import { razorpay } from "@/lib/razorpay";
+
 import {
   getOrCreateRefundOperation,
   getRefundOperation,
 } from "@/lib/orders/refund-operation";
+
 import { processRefundOperation } from "@/lib/orders/process-refund-operation";
 
 export async function cancelOrder(
@@ -18,7 +20,10 @@ export async function cancelOrder(
     });
 
   if (cancellationError) {
-    console.error("ORDER CANCELLATION PREPARATION ERROR:", cancellationError);
+    console.error(
+      "ORDER CANCELLATION PREPARATION ERROR:",
+      cancellationError
+    );
 
     const message = cancellationError.message ?? "";
 
@@ -75,7 +80,7 @@ export async function cancelOrder(
 
   const sourceId = String(orderId);
 
-  // Always retrieve an existing operation before calculating a new refund.
+  // Retrieve an existing full-order refund operation first.
   let operation = await getRefundOperation(
     "order_cancellation",
     sourceId
@@ -84,9 +89,91 @@ export async function cancelOrder(
   if (!operation) {
     const payment = await razorpay.payments.fetch(paymentId);
 
-    const originalAmount = Math.round(Number(order.total) * 100);
-    const amountRefunded = Number(payment.amount_refunded ?? 0);
-    const remainingAmount = originalAmount - amountRefunded;
+    const originalAmount = Math.round(
+      Number(order.total) * 100
+    );
+
+    const amountAlreadyRefunded = Number(
+      payment.amount_refunded ?? 0
+    );
+
+    /*
+     * Find partial item refund operations that are still
+     * in progress. These amounts must be reserved because
+     * Razorpay may not yet include them in amount_refunded.
+     */
+    const { data: itemCancellations, error: itemError } =
+      await supabaseAdmin
+        .from("order_item_cancellations")
+        .select("refund_operation_id")
+        .eq("order_id", orderId)
+        .not("refund_operation_id", "is", null);
+
+    if (itemError) {
+      console.error(
+        "ITEM CANCELLATION REFUND LOOKUP ERROR:",
+        itemError
+      );
+
+      throw new Error(
+        "Unable to verify existing item refunds. Full-order refund was not started."
+      );
+    }
+
+    const operationIds = [
+      ...new Set(
+        (itemCancellations ?? [])
+          .map((item) => item.refund_operation_id)
+          .filter(
+            (id): id is string => typeof id === "string"
+          )
+      ),
+    ];
+
+    let pendingItemRefundAmount = 0;
+
+    if (operationIds.length > 0) {
+      const { data: itemRefundOperations, error: operationError } =
+        await supabaseAdmin
+          .from("refund_operations")
+          .select("id, amount, status")
+          .in("id", operationIds)
+          .in("status", [
+            "created",
+            "processing",
+            "pending",
+            "unknown",
+          ]);
+
+      if (operationError) {
+        console.error(
+          "PENDING ITEM REFUND OPERATIONS LOOKUP ERROR:",
+          operationError
+        );
+
+        throw new Error(
+          "Unable to verify pending item refunds. Full-order refund was not started."
+        );
+      }
+
+      pendingItemRefundAmount = (
+        itemRefundOperations ?? []
+      ).reduce(
+        (total, refund) => total + Number(refund.amount),
+        0
+      );
+    }
+
+    /*
+     * Razorpay's amount_refunded includes completed refunds.
+     * Add outstanding item refund operations to reserve their
+     * amounts and prevent a duplicate full-order refund.
+     */
+    const totalRefundAmountReserved =
+      amountAlreadyRefunded + pendingItemRefundAmount;
+
+    const remainingAmount =
+      originalAmount - totalRefundAmountReserved;
 
     if (remainingAmount <= 0) {
       await markPaymentRefunded(orderId);
@@ -119,7 +206,9 @@ export async function cancelOrder(
   }
 
   if (
-    operation.status === "pending"
+    operation.status === "pending" ||
+    operation.status === "processing" ||
+    operation.status === "unknown"
   ) {
     return {
       cancelled: true,
@@ -170,7 +259,10 @@ async function markPaymentRefunded(orderId: number) {
     .maybeSingle();
 
   if (error || !data) {
-    console.error("ORDER REFUNDED STATUS UPDATE ERROR:", error);
+    console.error(
+      "ORDER REFUNDED STATUS UPDATE ERROR:",
+      error
+    );
 
     throw new Error(
       "Payment may have been refunded, but the order payment status could not be updated."

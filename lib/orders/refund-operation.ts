@@ -3,6 +3,7 @@ import { supabaseAdmin } from "@/lib/supabase-admin";
 
 export type RefundSourceType =
   | "order_cancellation"
+  | "order_item_cancellation"
   | "stock_unavailable";
 
 export type RefundOperation = {
@@ -22,6 +23,10 @@ export type RefundOperation = {
     amount: number;
     notes: {
       reason: string;
+      source_type?: string;
+      order_id?: string;
+      order_item_id?: string;
+      cancellation_id?: string;
     };
   } | null;
 };
@@ -32,6 +37,9 @@ type CreateRefundOperationInput = {
   paymentId: string;
   amount: number;
   reason: string;
+  orderId?: string;
+  orderItemId?: string;
+  cancellationId?: string;
 };
 
 export async function getOrCreateRefundOperation(
@@ -43,6 +51,9 @@ export async function getOrCreateRefundOperation(
     paymentId,
     amount,
     reason,
+    orderId,
+    orderItemId,
+    cancellationId,
   } = input;
 
   if (!sourceId || !paymentId || !reason) {
@@ -57,12 +68,13 @@ export async function getOrCreateRefundOperation(
     amount,
     notes: {
       reason,
+      source_type: sourceType,
+      ...(orderId ? { order_id: orderId } : {}),
+      ...(orderItemId ? { order_item_id: orderItemId } : {}),
+      ...(cancellationId ? { cancellation_id: cancellationId } : {}),
     },
   };
 
-  // Try to create the operation.
-  // The database unique constraint prevents duplicate operations
-  // for the same source type and source ID.
   const { data: inserted, error: insertError } =
     await supabaseAdmin
       .from("refund_operations")
@@ -80,8 +92,6 @@ export async function getOrCreateRefundOperation(
 
   let operation = inserted as RefundOperation | null;
 
-  // If another request already created this operation,
-  // retrieve the existing record instead of creating a new key.
   if (insertError) {
     if (insertError.code !== "23505") {
       console.error("REFUND OPERATION CREATE ERROR:", insertError);
@@ -108,15 +118,17 @@ export async function getOrCreateRefundOperation(
     throw new Error("Refund operation could not be created or retrieved.");
   }
 
-  // Never allow an existing operation to silently change its
-  // payment ID, amount, currency or request payload.
   const samePayload =
     operation.razorpay_payment_id === paymentId &&
     operation.amount === amount &&
     operation.currency === "INR" &&
     operation.reason === reason &&
     operation.request_payload?.amount === amount &&
-operation.request_payload?.notes?.reason === reason;
+    operation.request_payload?.notes?.reason === reason &&
+    operation.request_payload?.notes?.source_type === sourceType &&
+    (operation.request_payload?.notes?.order_id ?? undefined) === orderId &&
+    (operation.request_payload?.notes?.order_item_id ?? undefined) === orderItemId &&
+    (operation.request_payload?.notes?.cancellation_id ?? undefined) === cancellationId;
 
   if (!samePayload) {
     console.error("REFUND OPERATION PAYLOAD MISMATCH:", {
@@ -134,21 +146,20 @@ operation.request_payload?.notes?.reason === reason;
 }
 
 export async function getRefundOperation(
-    sourceType: RefundSourceType,
-    sourceId: string
-  ): Promise<RefundOperation | null> {
-    const { data, error } = await supabaseAdmin
-      .from("refund_operations")
-      .select("*")
-      .eq("source_type", sourceType)
-      .eq("source_id", sourceId)
-      .maybeSingle();
-  
-    if (error) {
-      console.error("REFUND OPERATION LOOKUP ERROR:", error);
-      throw new Error("Unable to retrieve refund operation.");
-    }
-  
-    return data as RefundOperation | null;
+  sourceType: RefundSourceType,
+  sourceId: string
+): Promise<RefundOperation | null> {
+  const { data, error } = await supabaseAdmin
+    .from("refund_operations")
+    .select("*")
+    .eq("source_type", sourceType)
+    .eq("source_id", sourceId)
+    .maybeSingle();
+
+  if (error) {
+    console.error("REFUND OPERATION LOOKUP ERROR:", error);
+    throw new Error("Unable to retrieve refund operation.");
   }
-  
+
+  return data as RefundOperation | null;
+}

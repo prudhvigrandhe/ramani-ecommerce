@@ -3,6 +3,10 @@ type RefundPayload = {
   amount: number;
   notes: {
     reason: string;
+    source_type?: string;
+    order_id?: string;
+    order_item_id?: string;
+    cancellation_id?: string;
   };
 };
 
