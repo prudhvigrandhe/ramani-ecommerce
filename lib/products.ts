@@ -32,7 +32,7 @@ export type DemoProduct  = {
     {
       id: 3,
       name: "Women's Kurta",
-      category: "Kurtas",
+      category: "Kurta Sets",
       price: 1299,
       originalPrice: 1699,
       rating: 4.7,
@@ -74,7 +74,7 @@ export type DemoProduct  = {
     {
       id: 7,
       name: "Straight Kurta",
-      category: "Kurtas",
+      category: "Kurta Sets",
       price: 999,
       originalPrice: 1399,
       rating: 4.4,
@@ -84,7 +84,7 @@ export type DemoProduct  = {
     {
       id: 8,
       name: "Printed Kurta",
-      category: "Kurtas",
+      category: "Kurta Sets",
       price: 1399,
       originalPrice: 1899,
       rating: 4.8,

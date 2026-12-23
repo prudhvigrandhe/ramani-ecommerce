@@ -2,7 +2,7 @@ export const categories = [
     {
       title: "Women",
       items: [
-        "Kurtas",
+        "Kurta Sets",
         "Sarees",
         "Dresses",
         "Tops",

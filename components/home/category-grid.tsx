@@ -5,19 +5,19 @@ import Link from "next/link";
 const categories = [
   {
     title: "Dresses",
-    image: "/images/categories/Dresses.png",
+    image: "/images/categories/tops.png",
   },
   {
     title: "Sarees",
-    image: "/images/categories/Sarees.png",
+    image: "/images/categories/Saree.jpeg",
   },
   {
-    title: "Kurtas",
-    image: "/images/categories/Kurtas.png",
+    title: "Kurta Sets",
+    image: "/images/categories/Dress.jpeg",
   },
   {
     title: "Tops",
-    image: "/images/categories/Tops 2.png",
+    image: "/images/categories/Kurta.PNG",
   },
 ];
 

@@ -67,7 +67,7 @@ export const metadata: Metadata = {
             </p>
   
             <p className="mt-5 leading-8 text-gray-600">
-              Whether you&apos;re looking for sarees, kurtas, dresses or
+              Whether you&apos;re looking for sarees, kurta sets, dresses or
               trendy tops, our mission is to deliver products that make
               you feel confident every time you wear them.
             </p>

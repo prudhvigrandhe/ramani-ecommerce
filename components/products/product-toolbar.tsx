@@ -6,7 +6,7 @@ const categories = [
   "All",
   "Dresses",
   "Sarees",
-  "Kurtas",
+  "Kurta Sets",
   "Tops",
 ];
 

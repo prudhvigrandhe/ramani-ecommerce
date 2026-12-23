@@ -14,7 +14,7 @@ const menuItems = [
   { title: "Home", href: "/" },
   { title: "Dresses", href: "/products?category=Dresses" },
   { title: "Sarees", href: "/products?category=Sarees" },
-  { title: "Kurtas", href: "/products?category=Kurtas" },
+  { title: "Kurta Sets", href: "/products?category=Kurta Sets" },
   { title: "Tops", href: "/products?category=Tops" },
   { title: "Orders", href: "/orders" },
 ];

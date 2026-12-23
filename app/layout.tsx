@@ -26,14 +26,14 @@ export const metadata: Metadata = {
   },
 
   description:
-    "Shop women's fashion at Ramani — discover sarees, dresses, kurtas, tops and more, designed for every occasion.",
+    "Shop women's fashion at Ramani — discover sarees, dresses, kurta sets, tops and more, designed for every occasion.",
 
   applicationName: "Ramani",
 
   openGraph: {
     title: "Ramani | Women's Fashion",
     description:
-      "Discover elegant women's fashion at Ramani — sarees, dresses, kurtas, tops and more.",
+      "Discover elegant women's fashion at Ramani — sarees, dresses, kurta sets, tops and more.",
     url: "https://ramani-ecommerce.vercel.app",
     siteName: "Ramani",
     locale: "en_IN",
@@ -44,7 +44,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "Ramani | Women's Fashion",
     description:
-      "Discover elegant women's fashion at Ramani — sarees, dresses, kurtas, tops and more.",
+      "Discover elegant women's fashion at Ramani — sarees, dresses, kurta sets, tops and more.",
   },
 
   robots: {

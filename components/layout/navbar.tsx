@@ -42,7 +42,7 @@ export default function Navbar() {
           <Link href="/">Home</Link>
           <Link href="/products?category=Dresses">Dresses</Link>
           <Link href="/products?category=Sarees">Sarees</Link>
-          <Link href="/products?category=Kurtas">Kurtas</Link>
+          <Link href="/products?category=Kurta Sets">Kurta Sets</Link>
           <Link href="/products?category=Tops">Tops</Link>
           <Link href="/orders">Orders</Link>
         </nav>

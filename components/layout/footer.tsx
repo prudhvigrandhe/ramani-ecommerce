@@ -16,7 +16,7 @@ export default function Footer() {
 
             <p className="mt-5 max-w-md leading-7 text-gray-600">
             Discover elegant women&apos;s fashion designed for every occasion.
-              From timeless sarees to stylish kurtas, beautiful dresses and
+              From timeless sarees to stylish kurta sets, beautiful dresses and
               everyday essentials, Ramani brings quality, comfort and confidence
               together.
             </p>
@@ -48,7 +48,7 @@ export default function Footer() {
             <ul className="space-y-3 text-gray-600">
               <li><Link href="/products?category=dresses" className="hover:text-[#5B214B]">Dresses</Link></li>
               <li><Link href="/products?category=sarees" className="hover:text-[#5B214B]">Sarees</Link></li>
-              <li><Link href="/products?category=kurtas" className="hover:text-[#5B214B]">Kurtas</Link></li>
+              <li><Link href="/products?category=kurta sets" className="hover:text-[#5B214B]">Kurta Sets</Link></li>
               <li><Link href="/products?category=tops" className="hover:text-[#5B214B]">Tops</Link></li>
             </ul>
           </div>

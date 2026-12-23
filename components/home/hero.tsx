@@ -38,7 +38,7 @@ export default function Hero() {
           <div className="relative mx-auto w-full max-w-[420px] lg:max-w-[500px]">
             <div className="relative aspect-[4/5] w-full overflow-hidden rounded-xl">
               <Image
-                src="/images/ramani-founder-hero.png"
+                src="/images/IMG_7479.png"
                 alt="Ramani founder wearing a purple traditional outfit"
                 fill
                 priority

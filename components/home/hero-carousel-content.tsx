@@ -31,7 +31,7 @@ export default function HeroCarouselContent() {
   const slide = heroSlides[current];
 
   return (
-    <div className="grid items-center gap-7 lg:grid-cols-2 lg:gap-12">
+    <div className="grid items-center gap-8 lg:grid-cols-[1fr_0.95fr] lg:gap-6">
       {/* Hero text */}
       <div className="space-y-3 sm:space-y-5 lg:space-y-6">
         <p className="text-xs font-semibold uppercase tracking-[0.25em] text-[#5B214B] sm:text-sm sm:tracking-[0.35em]">
@@ -59,19 +59,18 @@ export default function HeroCarouselContent() {
       </div>
 
       {/* Founder image and carousel controls */}
-      <div className="mx-auto flex w-full max-w-md flex-col items-center lg:max-w-none">
-        <div className="relative flex w-full items-center justify-center">
-          <div className="relative aspect-[4/5] w-[82%] max-w-[300px] overflow-hidden rounded-xl sm:max-w-sm lg:max-w-[460px]">
-            <Image
-              src="/images/ramani-founder-hero.png"
-              alt="Ramani founder wearing a purple saree"
-              fill
-              priority
-              fetchPriority="high"
-              sizes="(max-width: 640px) 82vw, (max-width: 1024px) 40vw, 38vw"
-              className="object-contain"
-            />
-          </div>
+      <div className="mx-auto flex w-full max-w-md flex-col items-center lg:ml-0 lg:max-w-none">
+  <div className="relative flex w-full items-center justify-center">
+    <div className="relative aspect-[4/5] w-full max-w-[460px] overflow-hidden rounded-xl">
+      <Image
+        src="/images/IMG_7479.png"
+        alt="Ramani founder wearing a light blue saree"
+        fill
+        priority
+        sizes="(max-width: 640px) 90vw, 45vw"
+        className="object-cover object-center"
+      />
+    </div>
 
           {/* Previous button */}
           <button
@@ -80,7 +79,10 @@ export default function HeroCarouselContent() {
             aria-label="Previous slide"
             className="absolute left-0 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-white shadow-lg transition hover:scale-110 sm:h-11 sm:w-11"
           >
-            <ChevronLeft aria-hidden="true" className="h-5 w-5 sm:h-6 sm:w-6" />
+            <ChevronLeft
+              aria-hidden="true"
+              className="h-5 w-5 sm:h-6 sm:w-6"
+            />
           </button>
 
           {/* Next button */}
@@ -90,7 +92,10 @@ export default function HeroCarouselContent() {
             aria-label="Next slide"
             className="absolute right-0 top-1/2 flex h-10 w-10 -translate-y-1/2 items-center justify-center rounded-full bg-white shadow-lg transition hover:scale-110 sm:h-11 sm:w-11"
           >
-            <ChevronRight aria-hidden="true" className="h-5 w-5 sm:h-6 sm:w-6" />
+            <ChevronRight
+              aria-hidden="true"
+              className="h-5 w-5 sm:h-6 sm:w-6"
+            />
           </button>
         </div>
 

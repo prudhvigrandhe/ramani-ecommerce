@@ -11,7 +11,7 @@ type Props = {
 export const metadata: Metadata = {
   title: "Women's Fashion",
   description:
-    "Shop women's fashion at Ramani. Explore sarees, dresses, kurtas, tops and more for every occasion.",
+    "Shop women's fashion at Ramani. Explore sarees, dresses, kurta sets, tops and more for every occasion.",
 
   alternates: {
     canonical: "/products",
@@ -20,7 +20,7 @@ export const metadata: Metadata = {
   openGraph: {
     title: "Women's Fashion | Ramani",
     description:
-      "Shop women's fashion at Ramani. Explore sarees, dresses, kurtas, tops and more for every occasion.",
+      "Shop women's fashion at Ramani. Explore sarees, dresses, kurta sets, tops and more for every occasion.",
     url: "/products",
     siteName: "Ramani",
     locale: "en_IN",
@@ -31,7 +31,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "Women's Fashion | Ramani",
     description:
-      "Shop women's fashion at Ramani. Explore sarees, dresses, kurtas, tops and more for every occasion.",
+      "Shop women's fashion at Ramani. Explore sarees, dresses, kurta sets, tops and more for every occasion.",
   },
 };
 

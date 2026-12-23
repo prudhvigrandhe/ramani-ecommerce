@@ -12,14 +12,14 @@ import Newsletter from "@/components/home/newsletter";
 export const metadata: Metadata = {
   title: "Women's Fashion",
   description:
-    "Discover women's fashion at Ramani — shop sarees, dresses, kurtas, tops and more for every occasion.",
+    "Discover women's fashion at Ramani — shop sarees, dresses, kurta sets, tops and more for every occasion.",
   alternates: {
     canonical: "/",
   },
   openGraph: {
     title: "Ramani | Women's Fashion",
     description:
-      "Discover women's fashion at Ramani — shop sarees, dresses, kurtas, tops and more for every occasion.",
+      "Discover women's fashion at Ramani — shop sarees, dresses, kurta sets, tops and more for every occasion.",
     url: "/",
     siteName: "Ramani",
     locale: "en_IN",
@@ -29,7 +29,7 @@ export const metadata: Metadata = {
     card: "summary_large_image",
     title: "Ramani | Women's Fashion",
     description:
-      "Discover women's fashion at Ramani — shop sarees, dresses, kurtas, tops and more for every occasion.",
+      "Discover women's fashion at Ramani — shop sarees, dresses, kurta sets, tops and more for every occasion.",
   },
 };
 
