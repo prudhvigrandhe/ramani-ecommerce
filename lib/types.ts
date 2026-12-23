@@ -3,6 +3,7 @@ export type Product = {
 
   name: string;
   description: string;
+  instagram_reel_url?: string | null;
 
   category: string;
   categoryId: number;

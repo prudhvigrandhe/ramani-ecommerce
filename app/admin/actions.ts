@@ -170,6 +170,10 @@ export async function addProduct(formData: FormData) {
     formData.get("description") ?? ""
   );
 
+  const instagramReelUrl = String(
+    formData.get("instagram_reel_url") ?? ""
+  ).trim();
+
   const categoryId = Number(
     formData.get("category")
   );
@@ -247,6 +251,7 @@ export async function addProduct(formData: FormData) {
       images_thumbnail: imagesThumbnails,
 
       description,
+      instagram_reel_url: instagramReelUrl || null,
 
       stock: Object.keys(sizeStock).length > 0,
 
@@ -319,6 +324,10 @@ export async function updateProduct(
     formData.get("description") ?? ""
   );
 
+  const instagramReelUrl = String(
+    formData.get("instagram_reel_url") ?? ""
+  ).trim();
+
   const categoryId = Number(
     formData.get("category")
   );
@@ -388,6 +397,7 @@ export async function updateProduct(
       price,
       original_price: originalPrice,
       description,
+      instagram_reel_url: instagramReelUrl || null,
       category_id: categoryId,
 
       image,

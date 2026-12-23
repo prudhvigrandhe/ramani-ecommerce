@@ -4,6 +4,7 @@ type SupabaseProduct = {
   id: number;
   name: string;
   description: string | null;
+  instagram_reel_url: string | null;
 
   price: number;
   original_price: number;
@@ -49,6 +50,7 @@ export function mapProduct(product: SupabaseProduct): Product {
     name: product.name,
 
     description: product.description ?? "",
+    instagram_reel_url: product.instagram_reel_url ?? null,
 
     category: product.categories?.name ?? "",
     categoryId: product.category_id,

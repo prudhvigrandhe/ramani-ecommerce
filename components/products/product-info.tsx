@@ -12,6 +12,7 @@ import { Product } from "@/lib/types";
 import SizeSelector from "./size-selector";
 import { useCartStore } from "@/store/cart-store";
 import WishlistButton from "@/components/ui/wishlist-button";
+import { Instagram } from "lucide-react";
 
 type Props = {
   product: Product;
@@ -139,6 +140,18 @@ const [size, setSize] = useState(firstAvailableSize);
             Designed for festive, office and casual wear.
           </p>
         </div>
+
+        {product.instagram_reel_url && (
+  <a
+    href={product.instagram_reel_url}
+    target="_blank"
+    rel="noopener noreferrer"
+    className="inline-flex items-center gap-2 rounded-lg bg-[#5B214B] px-4 py-2.5 text-sm font-semibold text-white transition hover:opacity-90"
+  >
+    <Instagram className="h-4 w-4" />
+    Watch Instagram Reel
+  </a>
+)}
 
         {/* Product Specifications */}
         {specifications.length > 0 && (

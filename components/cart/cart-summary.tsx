@@ -1,53 +1,47 @@
 
 "use client";
 
-import Link from "next/link";
 import { useCartStore } from "@/store/cart-store";
+import { calculateOrder } from "@/lib/orders/calculate-order";
 
 export default function CartSummary() {
-  const totalItems = useCartStore((state) => state.totalItems());
-  const totalPrice = useCartStore((state) => state.totalPrice());
+  const items = useCartStore((state) => state.items);
 
-  // Temporary: Free shipping for refund testing
-  const shipping = 0;
-  const total = totalPrice + shipping;
+  const { subtotal, shippingCharge, total } = calculateOrder(items);
 
   return (
-    <div className="sticky top-24 rounded-2xl border bg-white p-6 shadow-sm">
-      <h2 className="mb-6 text-2xl font-bold">
-        Order Summary
-      </h2>
+    <div className="rounded-2xl border border-[#eadfd9] bg-white p-6 shadow-sm">
+      <h2 className="mb-6 text-2xl font-bold">Order Summary</h2>
 
       <div className="space-y-4">
         <div className="flex justify-between">
           <span>Items</span>
-          <span>{totalItems}</span>
+          <span>
+            {items.reduce((count, item) => count + item.quantity, 0)}
+          </span>
         </div>
 
         <div className="flex justify-between">
           <span>Subtotal</span>
-          <span>₹{totalPrice}</span>
+          <span>₹{subtotal.toLocaleString("en-IN")}</span>
         </div>
 
         <div className="flex justify-between">
           <span>Shipping</span>
-          <span className="text-green-600">FREE</span>
+          {shippingCharge === 0 ? (
+            <span className="text-green-600">FREE</span>
+          ) : (
+            <span>₹{shippingCharge.toLocaleString("en-IN")}</span>
+          )}
         </div>
 
         <hr />
 
         <div className="flex justify-between text-xl font-bold">
           <span>Total</span>
-          <span>₹{total}</span>
+          <span>₹{total.toLocaleString("en-IN")}</span>
         </div>
       </div>
-
-      <Link
-        href="/checkout"
-        className="mt-8 block rounded-xl bg-[#5B214B] py-4 text-center font-semibold text-white transition hover:bg-[#431736]"
-      >
-        Proceed to Checkout
-      </Link>
     </div>
   );
 }

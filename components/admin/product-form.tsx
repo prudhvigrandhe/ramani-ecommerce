@@ -142,6 +142,14 @@ export default function ProductForm({
         className="w-full rounded-xl border p-3"
       />
 
+<input
+  name="instagram_reel_url"
+  type="url"
+  placeholder="Instagram Reel URL (optional)"
+  defaultValue={product?.instagram_reel_url ?? ""}
+  className="w-full rounded-xl border p-3"
+/>
+
       {/* Product Specifications */}
       <div className="rounded-xl border p-5">
         <h3 className="mb-5 text-lg font-semibold">
