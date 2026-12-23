@@ -1,6 +1,7 @@
 
 "use client";
 
+import Link from "next/link";
 import { useCartStore } from "@/store/cart-store";
 import { calculateOrder } from "@/lib/orders/calculate-order";
 
@@ -42,6 +43,13 @@ export default function CartSummary() {
           <span>₹{total.toLocaleString("en-IN")}</span>
         </div>
       </div>
+
+      <Link
+        href="/checkout"
+        className="mt-6 flex w-full items-center justify-center rounded-xl bg-[#5B214B] px-6 py-3 font-semibold text-white transition hover:opacity-90"
+      >
+        Proceed to Checkout
+      </Link>
     </div>
   );
 }

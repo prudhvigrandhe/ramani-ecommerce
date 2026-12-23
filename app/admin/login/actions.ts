@@ -39,12 +39,20 @@ export async function login(
   const password = formData.get("password");
 
   const requestHeaders = await headers();
-  const forwardedFor = requestHeaders.get("x-forwarded-for");
-  const ip = forwardedFor?.split(",")[0]?.trim();
 
-  if (!ip) {
-    return { error: "Unable to verify your connection. Please try again." };
-  }
+const forwardedFor = requestHeaders.get("x-forwarded-for");
+const cloudflareIp = requestHeaders.get("cf-connecting-ip");
+const realIp = requestHeaders.get("x-real-ip");
+
+const ip =
+  cloudflareIp?.trim() ||
+  forwardedFor?.split(",")[0]?.trim() ||
+  realIp?.trim() ||
+  (process.env.NODE_ENV === "development" ? "127.0.0.1" : null);
+
+if (!ip) {
+  return { error: "Unable to verify your connection. Please try again." };
+}
 
   let rateLimitKey: string;
 
