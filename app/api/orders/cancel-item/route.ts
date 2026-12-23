@@ -89,6 +89,13 @@ export async function POST(req: NextRequest) {
       );
     }
 
+    if (!isUuid(requestId)) {
+        return NextResponse.json(
+          { error: "Invalid cancellation request ID." },
+          { status: 400 }
+        );
+      }
+
     // Validate order item ID.
     if (
       !Number.isSafeInteger(orderItemId) ||

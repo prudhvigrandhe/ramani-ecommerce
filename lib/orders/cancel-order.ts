@@ -8,6 +8,7 @@ import {
 } from "@/lib/orders/refund-operation";
 
 import { processRefundOperation } from "@/lib/orders/process-refund-operation";
+import { enqueueOrderCancelledEmail } from "@/lib/notifications/enqueue-order-cancelled";
 
 export async function cancelOrder(
   orderId: number,
@@ -41,6 +42,13 @@ export async function cancelOrder(
 
     throw new Error("Unable to prepare order cancellation.");
   }
+
+    // Queue one cancellation email. Never block cancellation if email queuing fails.
+    try {
+      await enqueueOrderCancelledEmail(orderId);
+    } catch (error) {
+      console.error("ORDER CANCELLATION EMAIL QUEUE ERROR:", error);
+    }
 
   if (cancellation?.already_refunded) {
     return {
@@ -258,7 +266,7 @@ async function markPaymentRefunded(orderId: number) {
     .select("id")
     .maybeSingle();
 
-  if (error || !data) {
+  if (error) {
     console.error(
       "ORDER REFUNDED STATUS UPDATE ERROR:",
       error
@@ -268,4 +276,41 @@ async function markPaymentRefunded(orderId: number) {
       "Payment may have been refunded, but the order payment status could not be updated."
     );
   }
+
+  // Update succeeded.
+  if (data) {
+    return;
+  }
+
+  // Another process, such as the Razorpay webhook,
+  // may already have updated the order.
+  const { data: latestOrder, error: fetchError } =
+    await supabaseAdmin
+      .from("orders")
+      .select("order_status, payment_status")
+      .eq("id", orderId)
+      .maybeSingle();
+
+  if (fetchError || !latestOrder) {
+    console.error(
+      "ORDER REFUNDED STATUS VERIFICATION ERROR:",
+      fetchError
+    );
+
+    throw new Error(
+      "Could not verify the final refund status."
+    );
+  }
+
+  // Already updated by another process.
+  if (
+    latestOrder.order_status === "Cancelled" &&
+    latestOrder.payment_status === "Refunded"
+  ) {
+    return;
+  }
+
+  throw new Error(
+    "Payment may have been refunded, but the order payment status could not be updated."
+  );
 }

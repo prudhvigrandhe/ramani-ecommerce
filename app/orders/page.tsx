@@ -616,7 +616,13 @@ export default function OrdersPage() {
                   </div>
 
                   <div className="mt-3 flex justify-between border-t pt-3 text-lg font-bold">
-                    <span>Total Paid</span>
+                  <span>
+  {order.payment_status === "Refunded"
+    ? "Refunded"
+    : order.payment_status === "Paid"
+      ? "Total Paid"
+      : "Order Total"}
+</span>
 
                     <span className="text-[#5B214B]">
                       {formatPrice(order.total)}
