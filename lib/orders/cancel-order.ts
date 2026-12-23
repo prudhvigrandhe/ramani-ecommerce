@@ -8,7 +8,9 @@ import {
 } from "@/lib/orders/refund-operation";
 
 import { processRefundOperation } from "@/lib/orders/process-refund-operation";
+
 import { enqueueOrderCancelledEmail } from "@/lib/notifications/enqueue-order-cancelled";
+import { processNotificationOutbox } from "@/lib/notifications/process-notification-outbox";
 
 export async function cancelOrder(
   orderId: number,
@@ -43,12 +45,17 @@ export async function cancelOrder(
     throw new Error("Unable to prepare order cancellation.");
   }
 
-    // Queue one cancellation email. Never block cancellation if email queuing fails.
-    try {
-      await enqueueOrderCancelledEmail(orderId);
-    } catch (error) {
-      console.error("ORDER CANCELLATION EMAIL QUEUE ERROR:", error);
-    }
+  // Queue and immediately process the cancellation email.
+  // The daily cron will retry failed notifications.
+  try {
+    await enqueueOrderCancelledEmail(orderId);
+    await processNotificationOutbox();
+  } catch (error) {
+    console.error(
+      "ORDER CANCELLATION EMAIL PROCESSING ERROR:",
+      error
+    );
+  }
 
   if (cancellation?.already_refunded) {
     return {
@@ -141,17 +148,19 @@ export async function cancelOrder(
     let pendingItemRefundAmount = 0;
 
     if (operationIds.length > 0) {
-      const { data: itemRefundOperations, error: operationError } =
-        await supabaseAdmin
-          .from("refund_operations")
-          .select("id, amount, status")
-          .in("id", operationIds)
-          .in("status", [
-            "created",
-            "processing",
-            "pending",
-            "unknown",
-          ]);
+      const {
+        data: itemRefundOperations,
+        error: operationError,
+      } = await supabaseAdmin
+        .from("refund_operations")
+        .select("id, amount, status")
+        .in("id", operationIds)
+        .in("status", [
+          "created",
+          "processing",
+          "pending",
+          "unknown",
+        ]);
 
       if (operationError) {
         console.error(
