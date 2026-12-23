@@ -1,3 +1,4 @@
+
 import { supabaseAdmin } from "@/lib/supabase-admin";
 
 export async function getDashboardStats() {
@@ -6,6 +7,7 @@ export async function getDashboardStats() {
     .select(
       "id, order_number, customer_name, total, payment_status, order_status, created_at"
     )
+    .not("id", "in", "(55,56,57)")
     .order("created_at", {
       ascending: false,
     });
