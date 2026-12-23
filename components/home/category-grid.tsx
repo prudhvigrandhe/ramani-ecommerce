@@ -6,18 +6,22 @@ const categories = [
   {
     title: "Dresses",
     image: "/images/categories/tops.png",
+    zoom: true,
   },
   {
     title: "Sarees",
     image: "/images/categories/Saree.jpeg",
+    zoom: false,
   },
   {
     title: "Kurta Sets",
     image: "/images/categories/Dress.jpeg",
+    zoom: false,
   },
   {
     title: "Tops",
     image: "/images/categories/Kurta.PNG",
+    zoom: true,
   },
 ];
 
@@ -42,13 +46,17 @@ export default function CategoryGrid() {
             className="group"
           >
             <div className="overflow-hidden rounded-2xl border border-[#EAE0DB] bg-white shadow-sm transition-all duration-300 hover:-translate-y-2 hover:shadow-xl sm:rounded-3xl">
-              <div className="relative aspect-[4/5]">
+              <div className="relative aspect-[4/5] overflow-hidden">
                 <Image
                   src={category.image}
                   alt={category.title}
                   fill
                   sizes="(max-width:640px)50vw,(max-width:1024px)50vw,25vw"
-                  className="object-cover transition duration-500 group-hover:scale-105"
+                  className={`object-cover object-center transition-transform duration-500 ${
+                    category.zoom
+                      ? "scale-[1.25] group-hover:scale-[1.3]"
+                      : "group-hover:scale-105"
+                  }`}
                 />
               </div>
 
