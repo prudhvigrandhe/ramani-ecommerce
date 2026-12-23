@@ -1,9 +1,11 @@
+
 import { supabaseAdmin } from "@/lib/supabase-admin";
 
 export async function getOrders(search?: string) {
   let query = supabaseAdmin
     .from("orders")
     .select("*")
+    .not("id", "in", "(55,56,57)")
     .order("created_at", {
       ascending: false,
     });
