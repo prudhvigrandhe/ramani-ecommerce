@@ -5,7 +5,7 @@ import Link from "next/link";
 export const metadata: Metadata = {
   title: "Shipping Policy",
   description:
-    "Read Ramani's Shipping Policy covering order processing, dispatch timelines, delivery across India and shipping charges.",
+    "Read Ramani&apos;s Shipping Policy covering order processing, dispatch timelines, delivery across India and shipping charges.",
   alternates: {
     canonical: "/shipping-policy",
   },
@@ -36,7 +36,7 @@ export default function ShippingPolicyPage() {
           <p>
             Ramani currently ships orders across India. Delivery
             availability may depend on the serviceability of the
-            customer's location by our courier partners.
+            customer&apos;s location by our courier partners.
           </p>
         </section>
 
@@ -77,7 +77,7 @@ export default function ShippingPolicyPage() {
             Delivery time depends on the destination, courier partner,
             serviceability and other logistical factors. Delivery
             estimates are indicative and may change due to circumstances
-            beyond Ramani's reasonable control.
+            beyond Ramani&apos;s reasonable control.
           </p>
         </section>
 
@@ -133,7 +133,7 @@ export default function ShippingPolicyPage() {
             Delivery may be delayed due to weather conditions, natural
             events, transportation disruptions, courier operational
             issues, public holidays or other circumstances beyond
-            Ramani's reasonable control.
+            Ramani&apos;s reasonable control.
           </p>
         </section>
 

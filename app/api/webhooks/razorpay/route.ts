@@ -18,6 +18,42 @@ type StockRefundResult =
   | "unknown"
   | "failed";
 
+  interface WebhookEntity {
+    id?: unknown;
+    order_id?: unknown;
+    payment_id?: unknown;
+    amount?: unknown;
+    status?: unknown;
+    notes?: Record<string, unknown>;
+    error_description?: unknown;
+    error_reason?: unknown;
+  }
+
+  interface RazorpayWebhookPayload {
+    event?: unknown;
+    payload?: {
+      payment?: {
+        entity?: WebhookEntity;
+      };
+      order?: {
+        entity?: WebhookEntity;
+      };
+      refund?: {
+        entity?: WebhookEntity;
+      };
+    };
+  }
+  
+  interface RefundOperationRecord {
+    id: string;
+    source_type: string;
+    source_id: string;
+    razorpay_payment_id: string;
+    razorpay_refund_id: string | null;
+    amount: number;
+    status: string;
+  }
+
 function verifyWebhookSignature(
   rawBody: string,
   signature: string,
@@ -161,7 +197,7 @@ async function processPendingPaymentRefund(
 }
 
 async function handleCapturedPayment(
-  payload: any
+  payload: RazorpayWebhookPayload
 ): Promise<void> {
   const paymentEntity = payload?.payload?.payment?.entity;
   const orderEntity = payload?.payload?.order?.entity;
@@ -383,7 +419,7 @@ async function handleCapturedPayment(
   await sendOrderConfirmationEmail(completedOrder.id);
 }
 
-async function handleFailedPayment(payload: any): Promise<void> {
+async function handleFailedPayment(payload: RazorpayWebhookPayload): Promise<void> {
   const payment = payload?.payload?.payment?.entity;
   const orderId = payment?.order_id;
 
@@ -416,7 +452,7 @@ async function findRefundOperation(
     paymentId: string,
     amount: number | null,
     notes?: Record<string, unknown>
-  ): Promise<any> {
+): Promise<RefundOperationRecord> {
     const { data: existing, error: lookupError } = await supabaseAdmin
       .from("refund_operations")
       .select("*")
@@ -524,8 +560,12 @@ async function findRefundOperation(
     return operation;
   }
   
-  async function handleRefundCreated(payload: any): Promise<void> {
+  async function handleRefundCreated(payload: RazorpayWebhookPayload): Promise<void> {
     const refund = payload?.payload?.refund?.entity;
+
+    if (!refund) {
+        throw new Error("Missing refund entity in webhook payload.");
+      }
   
     const refundId = refund?.id;
     const paymentId = refund?.payment_id;
@@ -588,8 +628,12 @@ async function findRefundOperation(
     }
   }
   
-  async function handleRefundFailed(payload: any): Promise<void> {
+  async function handleRefundFailed(payload: RazorpayWebhookPayload): Promise<void> {
     const refund = payload?.payload?.refund?.entity;
+
+    if (!refund) {
+        throw new Error("Missing refund entity in webhook payload.");
+      }
   
     const refundId = refund?.id;
     const paymentId = refund?.payment_id;
@@ -687,8 +731,12 @@ async function findRefundOperation(
     }
   }
   
-async function handleRefundProcessed(payload: any): Promise<void> {
+async function handleRefundProcessed(payload: RazorpayWebhookPayload): Promise<void> {
     const refund = payload?.payload?.refund?.entity;
+
+    if (!refund) {
+        throw new Error("Missing refund entity in webhook payload.");
+      }
   
     const refundId = refund?.id;
     const paymentId = refund?.payment_id;
@@ -990,10 +1038,23 @@ async function handleRefundProcessed(payload: any): Promise<void> {
         );
       }
   
-      let payload: any;
+      let payload: RazorpayWebhookPayload;
   
       try {
-        payload = JSON.parse(rawBody);
+        const parsed: unknown = JSON.parse(rawBody);
+      
+        if (
+          typeof parsed !== "object" ||
+          parsed === null ||
+          Array.isArray(parsed)
+        ) {
+          return NextResponse.json(
+            { error: "Invalid JSON payload." },
+            { status: 400 }
+          );
+        }
+      
+        payload = parsed as RazorpayWebhookPayload;
       } catch {
         return NextResponse.json(
           { error: "Invalid JSON payload." },

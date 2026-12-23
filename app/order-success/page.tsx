@@ -63,7 +63,7 @@ export default async function OrderSuccessPage({
       <div className="mt-8 max-w-lg space-y-4 text-gray-600">
 
         <p>
-          We've received your order successfully.
+        We&apos;ve received your order successfully.
         </p>
 
         <div className="rounded-xl border bg-white p-5 text-left">
@@ -73,7 +73,7 @@ export default async function OrderSuccessPage({
           </p>
 
           <p className="mt-2 text-sm">
-            We'll send your order confirmation details to
+          We&apos;ll send your order confirmation details to
             the email address you provided during checkout.
             Please check your inbox and spam folder.
           </p>

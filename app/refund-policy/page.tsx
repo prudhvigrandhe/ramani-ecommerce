@@ -108,7 +108,7 @@ export default function RefundPolicyPage() {
             requirements have been completed.
           </p>
           <p className="mt-3">
-            The time taken for the refund to appear in the customer's
+            The time taken for the refund to appear in the customer&apos;s
             account may depend on the bank or payment provider.
           </p>
           <p className="mt-3">

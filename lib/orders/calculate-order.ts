@@ -1,6 +1,8 @@
+
 import { CartItem } from "@/store/cart-store";
 
-const SHIPPING_CHARGE = 0;
+const FREE_SHIPPING_THRESHOLD = 1999;
+const SHIPPING_CHARGE = 100;
 
 export function calculateOrder(cartItems: CartItem[]) {
   const subtotal = cartItems.reduce(
@@ -8,7 +10,10 @@ export function calculateOrder(cartItems: CartItem[]) {
     0
   );
 
-  const shippingCharge = SHIPPING_CHARGE;
+  const shippingCharge =
+    subtotal < FREE_SHIPPING_THRESHOLD
+      ? SHIPPING_CHARGE
+      : 0;
 
   const total = subtotal + shippingCharge;
 

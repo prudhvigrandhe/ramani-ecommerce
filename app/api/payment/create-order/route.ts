@@ -295,9 +295,9 @@ export async function POST(req: NextRequest) {
     }
 
     // 8. Calculate final amount
-    const shipping = 0;
-    const tax = 0;
-    const total = subtotal + shipping + tax;
+    const shipping = subtotal < 1999 ? 100 : 0;
+const tax = 0;
+const total = subtotal + shipping + tax;
     const amountInPaise = Math.round(total * 100);
 
     if (

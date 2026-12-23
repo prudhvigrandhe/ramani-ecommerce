@@ -54,7 +54,7 @@ for (const item of cartItems) {
 
 if (unavailableItems.length > 0) {
     const error = new Error("OUT_OF_STOCK");
-(error as any).items = unavailableItems;
+    Object.assign(error, { items: unavailableItems });
 
 throw error;
 }

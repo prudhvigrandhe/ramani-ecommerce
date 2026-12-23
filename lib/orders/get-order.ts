@@ -1,5 +1,28 @@
+
 import { supabaseAdmin } from "@/lib/supabase-admin";
 
+export interface OrderItem {
+  id: number;
+  product_id: number;
+  product_name: string;
+  product_image: string;
+  price: number;
+  quantity: number;
+  size: string;
+  subtotal: number;
+  cancelled_quantity: number | null;
+}
+
+export interface OrderItemCancellation {
+  id: string;
+  order_item_id: number;
+  quantity: number;
+  refund_amount: number;
+  status: string;
+  reason: string | null;
+  created_at: string;
+  updated_at: string;
+}
 
 export async function getOrder(id: number) {
   const { data, error } = await supabaseAdmin
@@ -42,6 +65,7 @@ export async function getOrder(id: number) {
 
   return {
     ...data,
-    cancellations: cancellations ?? [],
+    order_items: (data.order_items ?? []) as OrderItem[],
+    cancellations: (cancellations ?? []) as OrderItemCancellation[],
   };
 }

@@ -60,14 +60,14 @@ export const metadata: Metadata = {
   
             <p className="leading-8 text-gray-600">
               Ramani was created with a simple goal—to make stylish
-              women's fashion accessible without compromising on
+              women&apos;s fashion accessible without compromising on
               quality. We carefully curate every collection to offer
               designs that are elegant, comfortable and suitable for
               everyday wear as well as special occasions.
             </p>
   
             <p className="mt-5 leading-8 text-gray-600">
-              Whether you're looking for sarees, kurtas, dresses or
+              Whether you&apos;re looking for sarees, kurtas, dresses or
               trendy tops, our mission is to deliver products that make
               you feel confident every time you wear them.
             </p>
@@ -88,8 +88,7 @@ export const metadata: Metadata = {
             <div className="mt-8 rounded-2xl bg-white p-6 shadow">
   
               <p className="text-lg font-semibold text-[#5B214B]">
-                "Every outfit should make you feel confident,
-                comfortable and beautiful."
+              &ldquo;Every outfit should make you feel confident, comfortable and beautiful.&rdquo;
               </p>
   
             </div>

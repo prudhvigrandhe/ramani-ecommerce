@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 import { Heart } from "lucide-react";
 
 import { Product } from "@/lib/types";
@@ -12,15 +12,17 @@ type Props = {
   className?: string;
 };
 
+const subscribe = () => () => {};
+
 export default function WishlistButton({
   product,
   className = "",
 }: Props) {
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
+  const mounted = useSyncExternalStore(
+    subscribe,
+    () => true,
+    () => false
+  );
 
   const toggleWishlist = useWishlistStore(
     (state) => state.toggleWishlist

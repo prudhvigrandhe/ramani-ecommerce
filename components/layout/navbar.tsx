@@ -3,23 +3,26 @@
 
 import Link from "next/link";
 import { Heart, ShoppingBag, Menu } from "lucide-react";
-import { Suspense, useEffect, useState } from "react";
+import { Suspense, useState, useSyncExternalStore } from "react";
 
 import { useWishlistStore } from "@/store/wishlist-store";
 import { useCartStore } from "@/store/cart-store";
 import SearchBar from "@/components/ui/search-bar";
 import MobileMenu from "./mobile-menu";
 
+const subscribe = () => () => {};
+
 export default function Navbar() {
   const totalItems = useCartStore((state) => state.totalItems());
   const wishlistItems = useWishlistStore((state) => state.totalItems());
 
-  const [mounted, setMounted] = useState(false);
-  const [mobileOpen, setMobileOpen] = useState(false);
+  const mounted = useSyncExternalStore(
+    subscribe,
+    () => true,
+    () => false
+  );
 
-  useEffect(() => {
-    setMounted(true);
-  }, []);
+  const [mobileOpen, setMobileOpen] = useState(false);
 
   return (
     <header className="sticky top-0 z-50 border-b bg-white/90 backdrop-blur">

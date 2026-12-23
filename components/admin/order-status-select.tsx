@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import { updateOrderStatus } from "@/app/admin/orders/actions";
 
@@ -28,15 +28,11 @@ export default function OrderStatusSelect({
   const availableStatuses =
     allowedTransitions[currentStatus] ?? [];
 
-  const [status, setStatus] = useState(currentStatus);
+  const [selectedStatus, setSelectedStatus] = useState("");
   const [loading, setLoading] = useState(false);
   const [message, setMessage] = useState("");
 
-  // Sync dropdown whenever the saved order status changes
-  useEffect(() => {
-    setStatus(currentStatus);
-  }, [currentStatus]);
-
+  const status = selectedStatus || currentStatus;
   const canUpdate = availableStatuses.length > 0;
   const isCancelling = status === "Cancelled";
 
@@ -72,6 +68,7 @@ export default function OrderStatusSelect({
           : "✅ Order status updated successfully!"
       );
 
+      setSelectedStatus("");
       router.refresh();
     } catch (error) {
       console.error("ORDER STATUS UPDATE FAILED:", error);
@@ -101,7 +98,10 @@ export default function OrderStatusSelect({
           <div className="flex flex-col gap-4 sm:flex-row">
             <select
               value={status}
-              onChange={(e) => setStatus(e.target.value)}
+              onChange={(e) => {
+                setSelectedStatus(e.target.value);
+                setMessage("");
+              }}
               disabled={loading}
               className="rounded-lg border px-4 py-2 focus:border-[#5B214B] focus:outline-none disabled:cursor-not-allowed disabled:bg-gray-100"
             >

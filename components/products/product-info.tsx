@@ -134,7 +134,7 @@ const [size, setSize] = useState(firstAvailableSize);
         {/* Description */}
         <div>
           <p className="text-base leading-7 text-gray-600 sm:text-lg sm:leading-8">
-            Premium quality women's fashion crafted for
+          Premium quality women&apos;s fashion crafted for
             comfort, elegance and everyday confidence.
             Designed for festive, office and casual wear.
           </p>

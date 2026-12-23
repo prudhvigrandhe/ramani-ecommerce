@@ -1,3 +1,4 @@
+
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
@@ -11,18 +12,42 @@ export function useProducts(
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
-  const [search, setSearch] = useState(initialSearch);
-  const [category, setCategory] =
-  useState(initialCategory);
+  const [searchState, setSearchState] = useState({
+    source: initialSearch,
+    value: initialSearch,
+  });
+
+  const [categoryState, setCategoryState] = useState({
+    source: initialCategory,
+    value: initialCategory,
+  });
+
   const [sort, setSort] = useState("Newest");
 
-  useEffect(() => {
-    setCategory(initialCategory);
-  }, [initialCategory]);
+  // Use the latest URL-provided values when the props change.
+  const search =
+    searchState.source === initialSearch
+      ? searchState.value
+      : initialSearch;
 
-  useEffect(() => {
-    setSearch(initialSearch);
-  }, [initialSearch]);
+  const category =
+    categoryState.source === initialCategory
+      ? categoryState.value
+      : initialCategory;
+
+  function setSearch(value: string) {
+    setSearchState({
+      source: initialSearch,
+      value,
+    });
+  }
+
+  function setCategory(value: string) {
+    setCategoryState({
+      source: initialCategory,
+      value,
+    });
+  }
 
   useEffect(() => {
     async function fetchProducts() {
@@ -57,15 +82,9 @@ export function useProducts(
 
       data = data.filter(
         (product) =>
-          product.name
-            .toLowerCase()
-            .includes(term) ||
-          product.category
-            .toLowerCase()
-            .includes(term) ||
-          product.description
-            .toLowerCase()
-            .includes(term)
+          product.name.toLowerCase().includes(term) ||
+          product.category.toLowerCase().includes(term) ||
+          product.description.toLowerCase().includes(term)
       );
     }
 
@@ -79,31 +98,20 @@ export function useProducts(
 
     switch (sort) {
       case "Price: Low to High":
-        data.sort(
-          (a, b) => a.price - b.price
-        );
+        data.sort((a, b) => a.price - b.price);
         break;
 
       case "Price: High to Low":
-        data.sort(
-          (a, b) => b.price - a.price
-        );
+        data.sort((a, b) => b.price - a.price);
         break;
 
       case "Popularity":
-        data.sort(
-          (a, b) => b.rating - a.rating
-        );
+        data.sort((a, b) => b.rating - a.rating);
         break;
     }
 
     return data;
-  }, [
-    allProducts,
-    search,
-    category,
-    sort,
-  ]);
+  }, [allProducts, search, category, sort]);
 
   return {
     products: filteredProducts,

@@ -40,7 +40,7 @@ export default function CancellationPolicyPage() {
           <p className="mt-3">
             Cancellation requests should be submitted as early as
             possible by contacting Ramani with the order number.
-            Cancellation will be subject to the order's fulfilment
+            Cancellation will be subject to the order&apos;s fulfilment
             status.
           </p>
         </section>
@@ -75,7 +75,7 @@ export default function CancellationPolicyPage() {
           </p>
           <p className="mt-3">
             Once initiated, the time taken for the refund to appear
-            in the customer's account may depend on the bank or
+            in the customer&apos;s account may depend on the bank or
             payment provider.
           </p>
         </section>
@@ -109,7 +109,7 @@ export default function CancellationPolicyPage() {
           </p>
           <p className="mt-3">
             If a refund has been initiated but has not yet appeared
-            in the customer's account, customers may contact Ramani
+            in the customer&apos;s account, customers may contact Ramani
             for assistance.
           </p>
         </section>

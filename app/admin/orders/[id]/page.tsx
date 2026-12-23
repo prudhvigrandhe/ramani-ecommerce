@@ -1,6 +1,10 @@
 
 import { notFound } from "next/navigation";
-import { getOrder } from "@/lib/orders/get-order";
+import {
+  getOrder,
+  type OrderItem,
+  type OrderItemCancellation,
+} from "@/lib/orders/get-order";
 import OrderStatusSelect from "@/components/admin/order-status-select";
 import RetryRefundButton from "@/components/admin/retry-refund-button";
 import CancelOrderItemButton from "@/components/admin/cancel-order-item-button";
@@ -109,7 +113,7 @@ export default async function OrderDetailsPage({
 
         <div className="space-y-5">
           
-{order.order_items.map((item: any) => {
+        {order.order_items.map((item: OrderItem) => {
   const cancelledQuantity = Number(
     item.cancelled_quantity ?? 0
   );
@@ -150,10 +154,10 @@ export default async function OrderDetailsPage({
           </p>
           {order.cancellations
   ?.filter(
-    (cancellation: any) =>
+    (cancellation: OrderItemCancellation) =>
       cancellation.order_item_id === item.id
   )
-  .map((cancellation: any) => (
+  .map((cancellation: OrderItemCancellation) => (
     <div
       key={cancellation.id}
       className="mt-2 text-sm"

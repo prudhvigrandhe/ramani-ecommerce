@@ -1,7 +1,7 @@
 
 "use client";
 
-import { useMemo, useState, useEffect } from "react";
+import { useMemo, useState } from "react";
 import Image from "next/image";
 import { Product } from "@/lib/types";
 
@@ -19,12 +19,18 @@ export default function ProductGallery({ product }: Props) {
     return [...new Set(list.filter(Boolean))];
   }, [product.image, product.images]);
 
-  const [selectedImage, setSelectedImage] = useState(allImages[0]);
+  const [selection, setSelection] = useState<{
+    productId: Product["id"];
+    image: string | undefined;
+  }>({
+    productId: product.id,
+    image: allImages[0],
+  });
 
-  // Reset the selected image when a different product is opened.
-  useEffect(() => {
-    setSelectedImage(allImages[0]);
-  }, [product.id, allImages]);
+  const selectedImage =
+    selection.productId === product.id
+      ? selection.image
+      : allImages[0];
 
   const getThumbnail = (image: string) => {
     if (image === product.image) {
@@ -65,7 +71,12 @@ export default function ProductGallery({ product }: Props) {
             <button
               key={image}
               type="button"
-              onClick={() => setSelectedImage(image)}
+              onClick={() =>
+                setSelection({
+                  productId: product.id,
+                  image,
+                })
+              }
               aria-label={`View product image ${index + 1}`}
               aria-pressed={selectedImage === image}
               className={`relative aspect-square overflow-hidden rounded-xl border-2 transition-all duration-200 ${

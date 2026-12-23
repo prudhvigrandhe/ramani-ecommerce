@@ -35,7 +35,7 @@ export default function ContactPage() {
         </p>
 
         <h1 className="text-5xl font-bold">
-          We'd Love to Hear From You
+        We&apos;d Love to Hear From You
         </h1>
 
         <p className="mx-auto mt-6 max-w-3xl text-lg leading-8 text-white/90">

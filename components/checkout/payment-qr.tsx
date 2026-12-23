@@ -73,7 +73,7 @@ export default function PaymentQR() {
       )}
 
       <button className="mt-8 w-full rounded-xl bg-[#5B214B] py-4 font-semibold text-white transition hover:opacity-90">
-        I've Completed Payment
+      I&apos;ve Completed Payment
       </button>
 
     </div>

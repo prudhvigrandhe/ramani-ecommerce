@@ -1,27 +1,27 @@
+
 "use client";
 
-import { useEffect, useState } from "react";
+import { useSyncExternalStore } from "react";
 import { useCartStore } from "@/store/cart-store";
+import { calculateOrder } from "@/lib/orders/calculate-order";
+
+const subscribe = () => () => {};
 
 export default function CheckoutOrderSummary() {
-  const totalItems = useCartStore((state) => state.totalItems());
-  const subtotal = useCartStore((state) => state.totalPrice());
+  const items = useCartStore((state) => state.items);
 
-  const [hydrated, setHydrated] = useState(false);
+  const hydrated = useSyncExternalStore(
+    subscribe,
+    () => true,
+    () => false
+  );
 
-  useEffect(() => {
-    setHydrated(true);
-  }, []);
+  const displayedItems = hydrated
+    ? items.reduce((total, item) => total + item.quantity, 0)
+    : 0;
 
-  const displayedItems = hydrated ? totalItems : 0;
-  const displayedSubtotal = hydrated ? subtotal : 0;
-
-  const shipping = 0;
-
-const tax = 0;
-
-const total =
-  displayedSubtotal + shipping + tax;
+  const { subtotal, shippingCharge, total } =
+    calculateOrder(hydrated ? items : []);
 
   return (
     <div className="rounded-2xl border bg-white p-6 shadow-sm">
@@ -37,28 +37,24 @@ const total =
 
         <div className="flex justify-between">
           <span>Subtotal</span>
-          <span>₹{displayedSubtotal}</span>
+          <span>₹{subtotal.toLocaleString("en-IN")}</span>
         </div>
 
         <div className="flex justify-between">
-  <span>Shipping</span>
+          <span>Shipping</span>
 
-  {shipping === 0 ? (
-    <span className="text-green-600">
-      FREE
-    </span>
-  ) : (
-    <span>
-      ₹{shipping}
-    </span>
-  )}
-</div>
+          {shippingCharge === 0 ? (
+            <span className="text-green-600">FREE</span>
+          ) : (
+            <span>₹{shippingCharge}</span>
+          )}
+        </div>
 
         <hr />
 
         <div className="flex justify-between text-xl font-bold">
           <span>Total</span>
-          <span>₹{total}</span>
+          <span>₹{total.toLocaleString("en-IN")}</span>
         </div>
       </div>
     </div>
